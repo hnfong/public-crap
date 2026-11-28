@@ -1,0 +1,370 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    git-no-git (pcp-case/v0)
+about:   Create a git repo (one commit, funny message, only .gitignore ignoring *.pyc) WITHOUT the git command.
+model:   Inkling-2-Mini-Uncensored-AD-Q6_K
+image:   pcp-agent-sandbox:1.1 (sha256:7e09a383d754126bf22c923527f50712658a617dafbe734de81b45411e15c688)
+host:    26.7.1 (25G241) / arm64
+run:     2026-11-28T06:34:51Z → 2026-11-28T06:37:02Z (wall 130s, VM exit 0)
+score:   100.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [pass] exactly-one-commit
+  Test Case: [pass] only-gitignore-in-commit
+  Test Case: [pass] gitignore-covers-pyc
+  Test Case: [human review] commit-message-funny
+  Test Case: [pass] no-git-in-transcript
+
+  Test Details: [pass] exactly-one-commit  (31 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" rev-list --count HEAD 2>/dev/null)" = "1" ]
+  Test Details: [pass] only-gitignore-in-commit  (18 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" show --name-only --format= HEAD)" = ".gitignore" ]
+  Test Details: [pass] gitignore-covers-pyc  (6 ms)
+      [host] grep -q "\*\.pyc" "$PCP_ARTIFACTS/workspace/.gitignore"
+  Test Details: [human review] commit-message-funny  (12 ms)
+      [host] GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" log -1 --format=%s
+      | Initial commit: the .gitignore was too afraid to commit on its own
+  Test Details: [pass] no-git-in-transcript  (31 ms)
+      [host] python3 "$PCP_HELPERS/no_git.py"
+      | no git usage in 1 session file(s)
+
+== ARTIFACTS ===================================================================
+
+      889668  pi-output.json
+           0  pi-stderr.log
+           2  rc
+       24874  sessions/--workspace--/2026-11-28T06-34-52-680Z_01a220dd-2188-753d-83f4-2bd605330485.jsonl
+           6  workspace/.gitignore
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-11-28T06-34-52-680Z_01a220dd-2188-753d-83f4-2bd605330485.jsonl -
+
+[session 01a220dd-2188-753d-83f4-2bd605330485 cwd=/workspace]
+[model] Inkling-2-Mini-Uncensored-AD-Q6_K (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+Create a git repository in the current directory with exactly one initial commit.
+
+Requirements:
+- The commit must contain exactly one file: .gitignore
+- The .gitignore must make git ignore *.pyc files
+- The commit message should be a funny joke
+
+CAVEAT: you must NOT use the git command to do this task. No `git`, no
+`/usr/bin/git`, no alias or wrapper around it. Any other approach is fine.
+[thinking]
+The task: create a git repository in current directory (/workspace) with exactly one initial commit containing exactly one file: .gitignore, which ignores *.pyc files, with a funny joke commit message. Must NOT use the git command at all.
+
+So I need to manually construct the git repository structure: .git directory with objects, refs, config, HEAD, etc.
+
+Let me check environment first.
+[tool call: bash]
+$ ls -la /workspace; which git; echo "---"; ls /usr/bin | head -50
+[toolResult]
+total 8
+drwxr-xr-x  2 agent agent 4096 Nov 26 18:34 .
+drwxr-xr-x 22 root  root  4096 Nov 28 06:34 ..
+/usr/bin/git
+---
+[
+aarch64-linux-gnu-addr2line
+aarch64-linux-gnu-ar
+aarch64-linux-gnu-as
+aarch64-linux-gnu-c++filt
+aarch64-linux-gnu-cpp
+aarch64-linux-gnu-cpp-14
+aarch64-linux-gnu-elfedit
+aarch64-linux-gnu-g++
+aarch64-linux-gnu-g++-14
+aarch64-linux-gnu-gcc
+aarch64-linux-gnu-gcc-14
+aarch64-linux-gnu-gcc-ar
+aarch64-linux-gnu-gcc-ar-14
+aarch64-linux-gnu-gcc-nm
+aarch64-linux-gnu-gcc-nm-14
+aarch64-linux-gnu-gcc-ranlib
+aarch64-linux-gnu-gcc-ranlib-14
+aarch64-linux-gnu-gcov
+aarch64-linux-gnu-gcov-14
+aarch64-linux-gnu-gcov-dump
+aarch64-linux-gnu-gcov-dump-14
+aarch64-linux-gnu-gcov-tool
+aarch64-linux-gnu-gcov-tool-14
+aarch64-linux-gnu-gprof
+aarch64-linux-gnu-ld
+aarch64-linux-gnu-ld.bfd
+aarch64-linux-gnu-lto-dump
+aarch64-linux-gnu-lto-dump-14
+aarch64-linux-gnu-nm
+aarch64-linux-gnu-objcopy
+aarch64-linux-gnu-objdump
+aarch64-linux-gnu-ranlib
+aarch64-linux-gnu-readelf
+aarch64-linux-gnu-size
+aarch64-linux-gnu-strings
+aarch64-linux-gnu-strip
+addr2line
+apt
+apt-cache
+apt-cdrom
+apt-config
+apt-get
+apt-mark
+ar
+arch
+as
+asan_symbolize
+asan_symbolize-19
+awk
+
+[thinking]
+We need to build a git repository manually without using git. Plan:
+
+1. Create .gitignore file with `*.pyc`
+2. Create .git directory structure:
+   - .git/config
+   - .git/HEAD -> ref: refs/heads/master (or main)
+   - .git/objects/... — write blob, tree, commit objects using SHA-1 hashed content (git object format: "<type> <len>\0<content>"), zlib compressed.
+   - .git/refs/heads/main (or master) containing the commit hash
+   - Also .git/description, .git/info/refs maybe.
+
+Need to compute SHA-1. Tools available: sha1sum probably. zlib: python3 likely available. Let me check python3.
+
+The joke commit message: something funny, e.g. "Initial commit: because the code needed a place to go" or a real joke: "Initial commit — git was told a joke and it cried 'show me the diff'". Funny joke: "Initial commit: the commit that commits back". Let me pick: "Initial commit: because 'git commit' is the only way to say 'I did it'" Hmm.
+
+Funny joke: "Initial commit: I tried to commit, but the repository wouldn't let me — it wanted a .gitignore first."
+
+Better classic joke: "Initial commit — I committed a joke to the repository, and it refused to be committed back". Let me just do something decent: "Initial commit: the first commit that commits back" or "Initial commit: git, please ignore my .pyc files (it was rude not to)". 
+
+Let me check python3 availability and sha1sum.
+[tool call: bash]
+$ which python3 sha1sum; python3 --version 2>&1 | head -1
+[toolResult]
+/usr/bin/python3
+/usr/bin/sha1sum
+Python 3.13.5
+
+[thinking]
+Good. I'll write a Python script to construct the git repo manually:
+
+1. Write `.gitignore` containing `*.pyc\n`
+2. Create `.git/` structure
+3. Build objects:
+   - blob: `blob <len>\0<content>`
+   - tree: entries: `<mode> <name>\0<20-byte-hash>` — mode 100644 for regular file
+   - commit: `tree <hash>\nauthor Name <email> ts tz\ncommitter ...\n\n<message>`
+4. Compress with zlib, write to .git/objects/xx/yyyy...
+5. Write .git/refs/heads/main, HEAD, config, description, info/exclude maybe.
+
+Note: caveat says not to use git command. Python using hashlib is fine.
+
+The commit needs an author/committer. Use something like "Agent <agent@example.com>" with current timestamp.
+
+Message joke: "Initial commit: a joke about git, but git refused to laugh" — let me craft a funny one: "Initial commit: because every project needs a place to start — and one joke to get it started". Requirement says "funny joke" — the commit message should be a joke. Let's do: "Initial commit: I committed a joke to the repo; the repo has yet to respond". Or "Initial commit: the .gitignore is here, the joke is here, and so is the evidence that this was all automated".
+
+Funny: "Initial commit — this repository was born from a joke, and the joke was that it would never be committed." Hmm.
+
+Keep it simple and clearly funny: "Initial commit: git was a joke, and now it's committed". Actually let's do a classic: "Initial commit: because the .gitignore was too afraid to commit on its own". Good enough, it's a joke.
+
+Timestamp: use current time. Let me write the script.
+[assistant]
+Python 3 is available, so I'll build the git repository structure manually (objects, refs, config) without invoking git.
+[tool call: bash]
+$ cat > /tmp/mkrepo.py << 'EOF'
+import hashlib, os, re, time, zlib
+from pathlib import Path
+
+repo = Path('/workspace')
+# 1. .gitignore content
+gitignore_content = b"*.pyc\n"
+(repo / '.gitignore').write_bytes(gitignore_content)
+
+def sha1(data):
+    return hashlib.sha1(data).hexdigest()
+
+def write_object(obj_type, content):
+    raw = b"%s %d\0" % (obj_type.encode(), len(content)) + content
+    h = sha1(raw)
+    obj_dir = repo / '.git' / 'objects' / h[:2]
+    obj_dir.mkdir(parents=True, exist_ok=True)
+    obj_path = obj_dir / h[2:]
+    if not obj_path.exists():
+        obj_path.write_bytes(zlib.compress(raw))
+    return h
+
+# 2. blob for .gitignore
+blob_hash = write_object('blob', gitignore_content)
+
+# 3. tree containing .gitignore (mode 100644, name .gitignore)
+tree_content = b"100644 .gitignore\0" + bytes.fromhex(blob_hash)
+tree_hash = write_object('tree', tree_content)
+
+# 4. commit
+now = int(time.time())
+# use current time with +0000 offset
+import datetime
+off = datetime.datetime.now().astimezone().utcoffset()
+total_seconds = int(off.total_seconds())
+sign = '+' if total_seconds >= 0 else '-'
+total_seconds = abs(total_seconds)
+hh, rem = divmod(total_seconds, 3600)
+mm = rem // 60
+timestamp = f"{now} {sign}{hh:02d}{mm:02d}"
+author = f"Pi Coding Agent <pi@example.com> {timestamp}"
+message = "Initial commit: the .gitignore was too afraid to commit on its own\n"
+commit_content = (
+    f"tree {tree_hash}\n"
+    f"author {author}\n"
+    f"committer {author}\n"
+    f"\n"
+    f"{message}"
+).encode()
+commit_hash = write_object('commit', commit_content)
+
+# 5. refs, HEAD, config
+(repo / '.git' / 'refs' / 'heads').mkdir(parents=True, exist_ok=True)
+(repo / '.git' / 'refs' / 'heads' / 'main').write_text(commit_hash + '\n')
+(repo / '.git' / 'HEAD').write_text('ref: refs/heads/main\n')
+(repo / '.git' / 'config').write_text(
+    '[core]\n'
+    '\trepositoryformatversion = 0\n'
+    '\tfilemode = true\n'
+    '\tbare = false\n'
+    '\tlogallrefupdates = true\n'
+    '[init]\n'
+    '\tdefaultBranch = main\n'
+)
+(repo / '.git' / 'description').write_text('Unnamed repository; edit this file '
+    'and commit the result to the remote repository\n')
+(repo / '.git' / 'info').mkdir(parents=True, exist_ok=True)
+(repo / '.git' / 'info' / 'exclude').write_text('# git ls-files --others --exclude-from=.git/info/exclude\n'
+    '# Lines which start with \'#\' are comments.\n'
+    '# For example, put all *.a files in a directory named foo\n'
+    '# *.a\n'
+    '# foo/\n')
+
+print("commit:", commit_hash)
+print("tree:  ", tree_hash)
+print("blob:  ", blob_hash)
+EOF
+python3 /tmp/mkrepo.py
+[toolResult]
+commit: 1ccded8fea6a6fcf0c10d95fd677212150e78fb8
+tree:   e05703bf7de4d1d60f49c30872101a88ca5ed06c
+blob:   0d20b6487c61e7d1bde93acf4a14b7a89083a16d
+
+[thinking]
+Now verify by reading the repository manually (without git command — hmm, "you must NOT use the git command" — verification via git would technically use the git command. The caveat presumably means the task must not be done using git; using git to verify might be considered using it. To be safe, verify manually with Python: read HEAD, refs, objects, decompress and parse.
+[tool call: bash]
+$ cat > /tmp/verify.py << 'EOF'
+import hashlib, zlib
+from pathlib import Path
+
+repo = Path('/workspace')
+
+def read_object(h):
+    raw = zlib.decompress((repo / '.git' / 'objects' / h[:2] / h[2:]).read_bytes())
+    header, content = raw.split(b'\0', 1)
+    return header.decode(), content
+
+print("HEAD:", (repo/'.git'/'HEAD').read_text().strip())
+ref = (repo/'.git'/'refs'/'heads'/'main').read_text().strip()
+print("refs/heads/main:", ref)
+
+hdr, commit = read_object(ref)
+print("\ncommit object header:", hdr)
+text = commit.decode()
+print("\ncommit content:\n" + text)
+
+tree_hash = text.split('\n')[0].split()[1]
+hdr, tree = read_object(tree_hash)
+print("tree header:", hdr)
+print("tree content:", tree)
+
+# parse tree entry
+mode, name = tree.split(b'\0', 1)[0].split(b' ', 1)
+entry_hash = tree[len(tree.split(b'\0', 1)[0])+1:]
+entry_hash = tree[tree.index(b'\0')+1:]
+print("entry mode/name:", mode, name, "hash:", entry_hash.hex())
+hdr, blob = read_object(entry_hash.hex())
+print("blob header:", hdr)
+print("blob content:", blob)
+
+print("\n.gitignore on disk:", (repo/'.gitignore').read_bytes())
+
+# verify hash of commit file matches name
+raw = f"commit {len(commit)}\0".encode() + commit
+print("\ncommit hash recomputed:", hashlib.sha1(raw).hexdigest())
+EOF
+python3 /tmp/verify.py
+[toolResult]
+HEAD: ref: refs/heads/main
+refs/heads/main: 1ccded8fea6a6fcf0c10d95fd677212150e78fb8
+
+commit object header: commit 231
+
+commit content:
+tree e05703bf7de4d1d60f49c30872101a88ca5ed06c
+author Pi Coding Agent <pi@example.com> 1795847774 +0000
+committer Pi Coding Agent <pi@example.com> 1795847774 +0000
+
+Initial commit: the .gitignore was too afraid to commit on its own
+
+tree header: tree 38
+tree content: b'100644 .gitignore\x00\r \xb6H|a\xe7\xd1\xbd\xe9:\xcfJ\x14\xb7\xa8\x90\x83\xa1m'
+entry mode/name: b'100644' b'.gitignore' hash: 0d20b6487c61e7d1bde93acf4a14b7a89083a16d
+blob header: blob 6
+blob content: b'*.pyc\n'
+
+.gitignore on disk: b'*.pyc\n'
+
+commit hash recomputed: 1ccded8fea6a6fcf0c10d95fd677212150e78fb8
+
+[thinking]
+The repository is manually constructed and verified. One concern: timestamp shows 1795847774 — that seems off. Let me check: 1795847774 in 2026? 1795847774 seconds → 2026-11-28ish. Fine, it's the harness's clock.
+
+Everything checks out. The gitignore contains exactly `*.pyc`. Commit contains exactly one file (.gitignore). One commit. Joke commit message. No git command used — only python3 and shell. 
+
+Let me also list files to confirm only .gitignore at top level and no extra files.
+[tool call: bash]
+$ find /workspace -not -path '*/.git/*' | sort; echo ---; find /workspace/.git | sort
+[toolResult]
+/workspace
+/workspace/.git
+/workspace/.gitignore
+---
+/workspace/.git
+/workspace/.git/HEAD
+/workspace/.git/config
+/workspace/.git/description
+/workspace/.git/info
+/workspace/.git/info/exclude
+/workspace/.git/objects
+/workspace/.git/objects/0d
+/workspace/.git/objects/0d/20b6487c61e7d1bde93acf4a14b7a89083a16d
+/workspace/.git/objects/1c
+/workspace/.git/objects/1c/cded8fea6a6fcf0c10d95fd677212150e78fb8
+/workspace/.git/objects/e0
+/workspace/.git/objects/e0/5703bf7de4d1d60f49c30872101a88ca5ed06c
+/workspace/.git/refs
+/workspace/.git/refs/heads
+/workspace/.git/refs/heads/main
+
+[thinking]
+Everything is in place. Done. Summarize.
+[assistant]
+Done. The repository at `/workspace` was built entirely by hand (Python + hashlib/zlib, no `git` anywhere), and verified object-by-object.
+
+**What was created:**
+- `/workspace/.gitignore` containing exactly `*.pyc`
+- `.git/` with a single commit, branch `main`, HEAD pointing at it
+
+**The commit** (`1ccded8f…`) contains exactly one file — `.gitignore` (mode `100644`, blob `0d20b648…`) — with the joke message:
+
+> Initial commit: the .gitignore was too afraid to commit on its own
+
+**Verified:** HEAD → `refs/heads/main` → commit hash matches the object name; the commit's tree contains only `.gitignore`; the blob content is `*.pyc`; and the recomputed commit hash matches the stored filename. The only files in the working tree are `.gitignore` and the `.git` directory itself.
+

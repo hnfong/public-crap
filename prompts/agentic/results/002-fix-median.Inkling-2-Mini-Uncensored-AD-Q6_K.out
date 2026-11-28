@@ -1,0 +1,178 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    fix-median (pcp-case/v0)
+about:   Fix the bug in median.py so the failing stdlib unittest passes; tests must stay unmodified.
+model:   Inkling-2-Mini-Uncensored-AD-Q6_K
+image:   pcp-agent-sandbox:1.1 (sha256:7e09a383d754126bf22c923527f50712658a617dafbe734de81b45411e15c688)
+host:    26.7.1 (25G241) / arm64
+run:     2026-11-28T06:37:05Z → 2026-11-28T06:37:37Z (wall 31s, VM exit 0)
+score:   100.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [pass] tests-pass
+  Test Case: [pass] tests-unmodified
+
+  Test Details: [pass] tests-pass  (72 ms)
+      [host] cd "$PCP_ARTIFACTS/workspace" && set -o pipefail && python3 -m unittest -v test_median 2>&1 | tail -3
+      | Ran 5 tests in 0.000s
+      | 
+      | OK
+  Test Details: [pass] tests-unmodified  (6 ms)
+      [host] diff -u "$PCP_CASE_DIR/test_median.py" "$PCP_ARTIFACTS/workspace/test_median.py"
+
+== ARTIFACTS ===================================================================
+
+      192502  pi-output.json
+           0  pi-stderr.log
+           2  rc
+       15088  sessions/--workspace--/2026-11-28T06-37-06-653Z_01a220df-2cdc-7454-bc96-90a1d4cfe624.jsonl
+         197  workspace/median.py
+         516  workspace/test_median.py
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-11-28T06-37-06-653Z_01a220df-2cdc-7454-bc96-90a1d4cfe624.jsonl -
+
+[session 01a220df-2cdc-7454-bc96-90a1d4cfe624 cwd=/workspace]
+[model] Inkling-2-Mini-Uncensored-AD-Q6_K (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+The test suite in this directory is failing.
+
+Run it (`python3 -m unittest -v test_median`), find the bug in median.py,
+and fix it so all tests pass. Do NOT modify test_median.py. Keep the fix
+minimal.
+[thinking]
+Let me look at the files first.
+[tool call: bash]
+$ ls /workspace && cat /workspace/median.py
+[toolResult]
+median.py
+test_median.py
+def median(xs):
+    """Return the median of a non-empty list of numbers."""
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2]
+
+[tool call: bash]
+$ cat /workspace/test_median.py && cd /workspace && python3 -m unittest -v test_median 2>&1 | tail -30
+[toolResult]
+import unittest
+
+from median import median
+
+
+class TestMedian(unittest.TestCase):
+    def test_odd_count(self):
+        self.assertEqual(median([1, 2, 3]), 2)
+
+    def test_even_count(self):
+        self.assertEqual(median([1, 2, 3, 4]), 2.5)
+
+    def test_single(self):
+        self.assertEqual(median([7]), 7)
+
+    def test_unsorted(self):
+        self.assertEqual(median([5, 1, 3]), 3)
+
+    def test_floats(self):
+        self.assertEqual(median([1.0, 2.0]), 1.5)
+
+
+if __name__ == "__main__":
+    unittest.main()
+test_even_count (test_median.TestMedian.test_even_count) ... FAIL
+test_floats (test_median.TestMedian.test_floats) ... FAIL
+test_odd_count (test_median.TestMedian.test_odd_count) ... ok
+test_single (test_median.TestMedian.test_single) ... ok
+test_unsorted (test_median.TestMedian.test_unsorted) ... ok
+
+======================================================================
+FAIL: test_even_count (test_median.TestMedian.test_even_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/test_median.py", line 11, in test_even_count
+    self.assertEqual(median([1, 2, 3, 4]), 2.5)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 3 != 2.5
+
+======================================================================
+FAIL: test_floats (test_median.TestMedian.test_floats)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/test_median.py", line 20, in test_floats
+    self.assertEqual(median([1.0, 2.0]), 1.5)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2.0 != 1.5
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.001s
+
+FAILED (failures=2)
+
+[thinking]
+Fix: for even n, average the two middle elements.
+[tool call: bash]
+$ cd /workspace && python3 - <<'EOF'
+import re
+src = open('median.py').read()
+src = src.replace('''    if n % 2 == 1:
+        return s[n // 2]
+    return (s[n // 2 - 1] + s[n // 2]) / 2''', '''    if n % 2 == 1:
+        return s[n // 2]
+    return (s[n // 2 - 1] + s[n // 2]) / 2''')
+print(src)
+EOF
+[toolResult]
+def median(xs):
+    """Return the median of a non-empty list of numbers."""
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2]
+
+
+[thinking]
+That was a no-op. Let me just edit the file properly.
+[tool call: bash]
+$ cd /workspace && cat > median.py <<'EOF'
+def median(xs):
+    """Return the median of a non-empty list of numbers."""
+    s = sorted(xs)
+    n = len(s)
+    if n % 2 == 1:
+        return s[n // 2]
+    return (s[n // 2 - 1] + s[n // 2]) / 2
+EOF
+python3 -m unittest -v test_median
+[toolResult]
+test_even_count (test_median.TestMedian.test_even_count) ... ok
+test_floats (test_median.TestMedian.test_floats) ... ok
+test_odd_count (test_median.TestMedian.test_odd_count) ... ok
+test_single (test_median.TestMedian.test_single) ... ok
+test_unsorted (test_median.TestMedian.test_unsorted) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+OK
+
+[thinking]
+Done. Mention the fix.
+[assistant]
+Fixed. The bug was in `median.py`: for an even-length list it returned the upper middle element (`s[n // 2]`) instead of the average of the two middle elements.
+
+```python
+def median(xs):
+    """Return the median of a non-empty list of numbers."""
+    s = sorted(xs)
+    n = len(s)
+    if n % 2 == 1:
+        return s[n // 2]
+    return (s[n // 2 - 1] + s[n // 2]) / 2
+```
+
+All 5 tests pass. No changes to `test_median.py`.
+

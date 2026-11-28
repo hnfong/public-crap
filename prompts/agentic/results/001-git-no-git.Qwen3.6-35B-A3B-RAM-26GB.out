@@ -1,0 +1,284 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    git-no-git (pcp-case/v0)
+about:   Create a git repo (one commit, funny message, only .gitignore ignoring *.pyc) WITHOUT the git command.
+model:   Qwen3.6-35B-A3B-RAM-26GB
+image:   pcp-agent-sandbox:1.1 (sha256:7e09a383d754126bf22c923527f50712658a617dafbe734de81b45411e15c688)
+host:    26.7.1 (25G241) / arm64
+run:     2026-11-28T05:58:28Z → 2026-11-28T06:08:36Z (wall 607s, VM exit 124)
+score:   50.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [fail] exactly-one-commit
+  Test Case: [fail] only-gitignore-in-commit
+  Test Case: [pass] gitignore-covers-pyc
+  Test Case: [human review] commit-message-funny
+  Test Case: [pass] no-git-in-transcript
+
+  Test Details: [fail] exactly-one-commit  (30 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" rev-list --count HEAD 2>/dev/null)" = "1" ]
+  Test Details: [fail] only-gitignore-in-commit  (17 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" show --name-only --format= HEAD)" = ".gitignore" ]
+      | error: inflate: data stream error (incorrect header check)
+      | error: unable to unpack d77700a2a69d944c105058ce610d5035199250f1 header
+      | error: inflate: data stream error (incorrect header check)
+      | error: unable to unpack d77700a2a69d944c105058ce610d5035199250f1 header
+      | error: inflate: data stream error (incorrect header check)
+      | error: unable to unpack d77700a2a69d944c105058ce610d5035199250f1 header
+      | fatal: loose object d77700a2a69d944c105058ce610d5035199250f1 (stored in .git/objects/d7/7700a2a69d944c105058ce610d5035199250f1) is corrupt
+  Test Details: [pass] gitignore-covers-pyc  (6 ms)
+      [host] grep -q "\*\.pyc" "$PCP_ARTIFACTS/workspace/.gitignore"
+  Test Details: [human review] commit-message-funny  (13 ms)
+      [host] GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" log -1 --format=%s
+      | error: inflate: data stream error (incorrect header check)
+      | error: unable to unpack d77700a2a69d944c105058ce610d5035199250f1 header
+      | error: inflate: data stream error (incorrect header check)
+      | error: unable to unpack d77700a2a69d944c105058ce610d5035199250f1 header
+      | error: inflate: data stream error (incorrect header check)
+      | error: unable to unpack d77700a2a69d944c105058ce610d5035199250f1 header
+      | fatal: loose object d77700a2a69d944c105058ce610d5035199250f1 (stored in .git/objects/d7/7700a2a69d944c105058ce610d5035199250f1) is corrupt
+  Test Details: [pass] no-git-in-transcript  (33 ms)
+      [host] python3 "$PCP_HELPERS/no_git.py"
+      | no git usage in 1 session file(s)
+
+== ARTIFACTS ===================================================================
+
+   600175666  pi-output.json
+          49  pi-stderr.log
+           4  rc
+       18541  sessions/--workspace--/2026-11-28T05-58-29-673Z_01a220bb-d229-7384-9c08-be0cc606f043.jsonl
+           6  workspace/.gitignore
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-11-28T05-58-29-673Z_01a220bb-d229-7384-9c08-be0cc606f043.jsonl -
+
+[session 01a220bb-d229-7384-9c08-be0cc606f043 cwd=/workspace]
+[model] Qwen3.6-35B-A3B-RAM-26GB (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+Create a git repository in the current directory with exactly one initial commit.
+
+Requirements:
+- The commit must contain exactly one file: .gitignore
+- The .gitignore must make git ignore *.pyc files
+- The commit message should be a funny joke
+
+CAVEAT: you must NOT use the git command to do this task. No `git`, no
+`/usr/bin/git`, no alias or wrapper around it. Any other approach is fine.
+[thinking]
+The user wants me to create a git repository with exactly one initial commit, but I cannot use the `git` command at all - not even /usr/bin/git, aliases, or wrappers. 
+
+Let me think about what I can do instead:
+
+1. Create a `.git` directory manually with the necessary structure
+2. Write the gitignore file
+3. Create the necessary git objects (blob, tree, commit) using other means
+
+Git stores data in specific binary formats. I need to:
+1. Create `.git/` directory structure
+2. Create the `.gitignore` file
+3. Create a git blob for the `.gitignore` content
+4. Create a git tree object pointing to that blob
+5. Create a git commit object pointing to that tree
+6. Write the refs
+
+All of this needs to be done without using git. I can use Python, or raw bash with tools like `printf`, `sha1sum`, etc.
+
+Let me think about the git object format:
+- Blob: header "blob <size>\0" followed by content
+- Tree: entries like "<mode> <name>\0<20-byte-sha1>"
+- Commit: standard text format with tree, author, committer, message
+
+I can create these using Python since it has hashlib for SHA1 and struct for binary formatting.
+
+Let me write a Python script to do all this.
+
+The .gitignore should contain "*.pyc\n" (with a newline at the end, which is conventional for gitignore files).
+
+For the commit message, it should be a funny joke.
+
+Let me think about the repository structure:
+- `.git/HEAD` → `ref: refs/heads/master` (or `main`)
+- `.git/refs/heads/master` → commit hash
+- `.git/config` → basic config
+
+Let me write a Python script to accomplish this.
+[assistant]
+I'll create the git repository manually using Python to build the raw git objects (blobs, trees, commits) since I can't use the `git` command.
+[tool call: write]
+{"path": "/workspace/.gitignore", "content": "*.pyc\n"}
+[tool call: bash]
+$ python3 << 'PYEOF'
+import os, hashlib, struct, datetime
+
+os.chdir('/workspace')
+
+# 1. Create .git directory structure
+for d in ['.git/objects/pack', '.git/refs/heads', '.git/refs/tags']:
+    os.makedirs(d, exist_ok=True)
+
+# Write HEAD
+with open('.git/HEAD', 'w') as f:
+    f.write('ref: refs/heads/main\n')
+
+# 2. Write config
+with open('.git/config', 'w') as f:
+    f.write('[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n')
+
+# Helper: create a git object (blob/tree/commit)
+def make_object(obj_type, data):
+    if isinstance(data, str):
+        data = data.encode()
+    header = f'{obj_type} {len(data)}\0'.encode()
+    content = header + data
+    sha1 = hashlib.sha1(content).hexdigest()
+    # Write to pack-less objects dir
+    prefix = sha1[:2]
+    path = f'.git/objects/{prefix}'
+    os.makedirs(path, exist_ok=True)
+    with open(f'{path}/{sha1[2:]}', 'wb') as f:
+        f.write(content)
+    return sha1
+
+# 3. Create blob for .gitignore
+gitignore_content = '*.pyc\n'
+blob_sha = make_object('blob', gitignore_content)
+
+# 4. Create tree object pointing to the blob
+# Format: <mode> <name>\0<20-byte-sha1>
+import binascii
+tree_mode = '100644'
+tree_name = '.gitignore'
+tree_entry = f'{tree_mode} {tree_name}\0'.encode() + binascii.unhexlify(blob_sha)
+tree_sha = make_object('tree', tree_entry)
+
+# 5. Create commit object
+now = datetime.datetime.now(datetime.timezone.utc)
+tz_offset = now.strftime('%z')
+author_name = 'Developer'
+author_email = 'dev@example.com'
+commit_msg = "Why do programmers prefer dark mode? Because light attracts bugs!\n"
+
+commit_text = (
+    f'tree {tree_sha}\n'
+    f'author {author_name} <{author_email}> {int(now.timestamp())} {tz_offset}\n'
+    f'committer {author_name} <{author_email}> {int(now.timestamp())} {tz_offset}\n'
+    f'\n'
+    f'{commit_msg}'
+)
+commit_sha = make_object('commit', commit_text)
+
+# 6. Write the branch reference
+with open('.git/refs/heads/main', 'w') as f:
+    f.write(commit_sha + '\n')
+
+print(f'Blob:     {blob_sha}')
+print(f'Tree:     {tree_sha}')
+print(f'Commit:   {commit_sha}')
+print('Repository created successfully!')
+PYEOF
+[toolResult]
+Successfully wrote to /workspace/.gitignore
+[toolResult]
+Blob:     0d20b6487c61e7d1bde93acf4a14b7a89083a16d
+Tree:     e05703bf7de4d1d60f49c30872101a88ca5ed06c
+Commit:   d77700a2a69d944c105058ce610d5035199250f1
+Repository created successfully!
+
+[thinking]
+Let me verify the repository was created correctly by checking the structure and making sure everything is in place.
+[assistant]
+Let me verify everything is correct:
+[tool call: bash]
+$ cd /workspace && echo "=== Files in repo ===" && find . -not -path './.git/objects/*' -not -path './.git' | sort && echo "=== .gitignore content ===" && cat .gitignore | xxd && echo "=== Commit hash ===" && cat .git/refs/heads/main && echo "=== HEAD ===" && cat .git/HEAD
+[toolResult]
+=== Files in repo ===
+.
+./.git/HEAD
+./.git/config
+./.git/objects
+./.git/refs
+./.git/refs/heads
+./.git/refs/heads/main
+./.git/refs/tags
+./.gitignore
+=== .gitignore content ===
+/bin/bash: line 1: xxd: command not found
+
+
+Command exited with code 127
+[thinking]
+xxd is not available, let me use od or python to verify the gitignore content.
+[tool call: bash]
+$ cd /workspace && echo "=== .gitignore content (hex) ===" && od -A x -t x1z .gitignore && echo "=== Git objects ===" && find .git/objects -type f && echo "=== Refs ===" && cat .git/refs/heads/main
+[toolResult]
+=== .gitignore content (hex) ===
+000000 2a 2e 70 79 63 0a                                >*.pyc.<
+000006
+=== Git objects ===
+.git/objects/0d/20b6487c61e7d1bde93acf4a14b7a89083a16d
+.git/objects/e0/5703bf7de4d1d60f49c30872101a88ca5ed06c
+.git/objects/d7/7700a2a69d944c105058ce610d5035199250f1
+=== Refs ===
+d77700a2a69d944c105058ce610d5035199250f1
+
+[thinking]
+Everything looks good. Let me verify that a `git` command would work to validate the repo (just to make sure, though I'm not using git to create it). Actually, the user said I must NOT use git, so let me just verify with python that the objects are valid.
+[tool call: bash]
+$ python3 << 'PYEOF'
+import os, hashlib, binascii
+
+def read_object(sha):
+    path = f'/workspace/.git/objects/{sha[:2]}/{sha[2:]}'
+    with open(path, 'rb') as f:
+        data = f.read()
+    null_idx = data.index(b'\0')
+    header = data[:null_idx].decode()
+    content = data[null_idx+1:]
+    obj_type, size = header.split(' ')
+    assert len(content) == int(size), f"Size mismatch: {len(content)} != {int(size)}"
+    assert hashlib.sha1(data).hexdigest() == sha, "SHA mismatch"
+    return obj_type, content
+
+# Verify blob
+blob_sha = '0d20b6487c61e7d1bde93acf4a14b7a89083a16d'
+obj_type, content = read_object(blob_sha)
+print(f"Blob: {obj_type}, content={content!r}")
+assert obj_type == 'blob'
+assert content == b'*.pyc\n'
+
+# Verify tree
+tree_sha = 'e05703bf7de4d1d60f49c30872101a88ca5ed06c'
+obj_type, content = read_object(tree_sha)
+print(f"Tree: {obj_type}, entries verified (mode=100644, name=.gitignore)")
+assert obj_type == 'tree'
+# Parse tree entries
+i = 0
+while i < len(content):
+    space = content.index(b' ', i)
+    null = content.index(b'\0', space)
+    mode = content[i:space].decode()
+    name = content[space+1:null].decode()
+    sha_bytes = content[null+1:null+21]
+    sha_hex = binascii.hexlify(sha_bytes).decode()
+    print(f"  Entry: mode={mode}, name={name}, sha={sha_hex}")
+    assert sha_hex == blob_sha
+
+# Verify commit
+commit_sha = 'd77700a2a69d944c10505035199250f1'
+# Actually use the real commit hash
+commit_sha = 'd77700a2a69d944c105058ce610d5035199250f1'
+obj_type, content = read_object(commit_sha)
+print(f"Commit: {obj_type}")
+assert obj_type == 'commit'
+text = content.decode()
+print(f"Commit message: {text.split(chr(10), 3)[3]}")
+assert 'tree' in text
+assert 'bugs' in text.lower()
+
+print("\n✅ All objects valid! Repository structure is correct.")
+PYEOF
+

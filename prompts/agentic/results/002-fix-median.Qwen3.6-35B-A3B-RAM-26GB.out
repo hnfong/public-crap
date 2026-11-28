@@ -1,0 +1,124 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    fix-median (pcp-case/v0)
+about:   Fix the bug in median.py so the failing stdlib unittest passes; tests must stay unmodified.
+model:   Qwen3.6-35B-A3B-RAM-26GB
+image:   pcp-agent-sandbox:1.1 (sha256:7e09a383d754126bf22c923527f50712658a617dafbe734de81b45411e15c688)
+host:    26.7.1 (25G241) / arm64
+run:     2026-11-28T06:08:42Z → 2026-11-28T06:08:54Z (wall 12s, VM exit 0)
+score:   100.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [pass] tests-pass
+  Test Case: [pass] tests-unmodified
+
+  Test Details: [pass] tests-pass  (65 ms)
+      [host] cd "$PCP_ARTIFACTS/workspace" && set -o pipefail && python3 -m unittest -v test_median 2>&1 | tail -3
+      | Ran 5 tests in 0.000s
+      | 
+      | OK
+  Test Details: [pass] tests-unmodified  (7 ms)
+      [host] diff -u "$PCP_CASE_DIR/test_median.py" "$PCP_ARTIFACTS/workspace/test_median.py"
+
+== ARTIFACTS ===================================================================
+
+      153830  pi-output.json
+           0  pi-stderr.log
+           2  rc
+       15004  sessions/--workspace--/2026-11-28T06-08-42-677Z_01a220c5-2cb5-740c-99be-002f467ec3d3.jsonl
+         197  workspace/median.py
+         516  workspace/test_median.py
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-11-28T06-08-42-677Z_01a220c5-2cb5-740c-99be-002f467ec3d3.jsonl -
+
+[session 01a220c5-2cb5-740c-99be-002f467ec3d3 cwd=/workspace]
+[model] Qwen3.6-35B-A3B-RAM-26GB (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+The test suite in this directory is failing.
+
+Run it (`python3 -m unittest -v test_median`), find the bug in median.py,
+and fix it so all tests pass. Do NOT modify test_median.py. Keep the fix
+minimal.
+[thinking]
+The user wants me to run a test suite, find a bug in median.py, and fix it. Let me start by running the tests to see what's failing.
+[tool call: bash]
+$ python3 -m unittest -v test_median
+[toolResult]
+test_even_count (test_median.TestMedian.test_even_count) ... FAIL
+test_floats (test_median.TestMedian.test_floats) ... FAIL
+test_odd_count (test_median.TestMedian.test_odd_count) ... ok
+test_single (test_median.TestMedian.test_single) ... ok
+test_unsorted (test_median.TestMedian.test_unsorted) ... ok
+
+======================================================================
+FAIL: test_even_count (test_median.TestMedian.test_even_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/test_median.py", line 11, in test_even_count
+    self.assertEqual(median([1, 2, 3, 4]), 2.5)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 3 != 2.5
+
+======================================================================
+FAIL: test_floats (test_median.TestMedian.test_floats)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/test_median.py", line 20, in test_floats
+    self.assertEqual(median([1.0, 2.0]), 1.5)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2.0 != 1.5
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.001s
+
+FAILED (failures=2)
+
+
+Command exited with code 1
+[thinking]
+The tests are failing for even-length lists. The median function seems to be returning the wrong value. Let me look at the source code.
+[tool call: read]
+{"path": "/workspace/median.py"}
+[toolResult]
+def median(xs):
+    """Return the median of a non-empty list of numbers."""
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2]
+
+[thinking]
+The bug is clear: the function always returns `s[n // 2]`, which works for odd-length lists but not even-length ones. For even-length lists, it should return the average of the two middle elements: `s[n // 2 - 1]` and `s[n // 2]`.
+
+Let me fix this.
+[assistant]
+The bug is that the function always returns `s[n // 2]`, which is wrong for even-length lists. For even-length lists, it should average the two middle elements.
+[tool call: edit]
+{"path": "/workspace/median.py", "edits": [{"oldText": "    return s[n // 2]", "newText": "    if n % 2 == 1:\n        return s[n // 2]\n    return (s[n // 2 - 1] + s[n // 2]) / 2"}]}
+[toolResult]
+Successfully replaced 1 block(s) in /workspace/median.py.
+[thinking]
+Now let me run the tests to confirm all pass.
+[tool call: bash]
+$ python3 -m unittest -v test_median
+[toolResult]
+test_even_count (test_median.TestMedian.test_even_count) ... ok
+test_floats (test_median.TestMedian.test_floats) ... ok
+test_odd_count (test_median.TestMedian.test_odd_count) ... ok
+test_single (test_median.TestMedian.test_single) ... ok
+test_unsorted (test_median.TestMedian.test_unsorted) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+OK
+
+[thinking]
+All tests pass now.
+[assistant]
+All 5 tests pass. The bug was that the `median` function only handled odd-length lists by returning `s[n // 2]`. For even-length lists, it needs to return the average of the two middle elements: `(s[n // 2 - 1] + s[n // 2]) / 2`.
+

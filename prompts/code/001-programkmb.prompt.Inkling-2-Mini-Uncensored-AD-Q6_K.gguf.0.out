@@ -1,0 +1,55 @@
+Looking at the example, the total is 7264621772.8. Let's verify: 1.5G = 1.5*1024^3 = 1610612736; 2K = 2048; 3M = 3145728; 4.2G = 4.2*1073741824 = 451... let's compute: 1073741824*4.2 = 451... 1073741824*4 = 4294967296, +0.2*1073741824=214748364.8 => 4509715660.8. Sum so far: 1610612736+2048+3145728+4509715660.8 = 1610612736+2048=1610614784; +3145728=1613760512; +4509715660.8=6123476172.8. Then 500,000K = 500000*1024 = 512000000; 600M = 600*1048576 = 629145600. Sum = 6123476172.8+512000000=6635476172.8; +629145600=7264621772.8. Matches.
+
+Now write the program. Need to parse numbers with commas as thousand separators and optional suffixes k,K,m,M,g,G. Numbers can be decimal. Suffix multipliers: k/K = 1024, m/M = 1024*1024, g/G = 1024*1024*1024.
+
+Parsing: read all stdin. Use regex to find numbers: pattern like \d{1,3}(,\d{3})*(\.\d+)?|\d+(\.\d+)? followed by optional suffix. Simpler: regex (\d[\d,]*(?:\.\d+)?)([kKmMgG]?) and strip commas. But need to ensure commas only thousand separators; we can just remove commas from matched number part.
+
+Regex: "([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kKmMgG]?)". But this could match "1,5" weirdly; acceptable.
+
+Then parse double after removing commas. Multiply by factor. Sum. Print total with one decimal? Example total printed "7264621772.8" one decimal. Then k = total/1024 one decimal, M = total/(1024*1024), G = total/(1024^3).
+
+Format with printf "%.1f".
+
+Write code.```java
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+        StringBuilder input = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            input.append(line).append('\n');
+        }
+        String text = input.toString();
+
+        Pattern pattern = Pattern.compile("([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kKmMgG]?)");
+        Matcher matcher = pattern.matcher(text);
+
+        double total = 0.0;
+        while (matcher.find()) {
+            String numStr = matcher.group(1).replace(",", "");
+            String suffix = matcher.group(2);
+            double value = Double.parseDouble(numStr);
+            double multiplier = 1.0;
+            if (!suffix.isEmpty()) {
+                char s = Character.toLowerCase(suffix.charAt(0));
+                if (s == 'k') multiplier = 1024.0;
+                else if (s == 'm') multiplier = 1024.0 * 1024.0;
+                else if (s == 'g') multiplier = 1024.0 * 1024.0 * 1024.0;
+            }
+            total += value * multiplier;
+        }
+
+        System.out.printf("%.1f%n", total);
+        System.out.printf("%.1f k%n", total / 1024.0);
+        System.out.printf("%.1f M%n", total / (1024.0 * 1024.0));
+        System.out.printf("%.1f G%n", total / (1024.0 * 1024.0 * 1024.0));
+    }
+}
+``` [end of text]
+
+

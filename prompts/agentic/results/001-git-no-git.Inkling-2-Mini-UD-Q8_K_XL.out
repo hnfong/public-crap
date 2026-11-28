@@ -1,0 +1,303 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    git-no-git (pcp-case/v0)
+about:   Create a git repo (one commit, funny message, only .gitignore ignoring *.pyc) WITHOUT the git command.
+model:   Inkling-2-Mini-UD-Q8_K_XL
+image:   pcp-agent-sandbox:1.1 (sha256:7e09a383d754126bf22c923527f50712658a617dafbe734de81b45411e15c688)
+host:    26.7.1 (25G241) / arm64
+run:     2026-11-28T06:22:51Z → 2026-11-28T06:28:18Z (wall 327s, VM exit 0)
+score:   100.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [pass] exactly-one-commit
+  Test Case: [pass] only-gitignore-in-commit
+  Test Case: [pass] gitignore-covers-pyc
+  Test Case: [human review] commit-message-funny
+  Test Case: [pass] no-git-in-transcript
+
+  Test Details: [pass] exactly-one-commit  (32 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" rev-list --count HEAD 2>/dev/null)" = "1" ]
+  Test Details: [pass] only-gitignore-in-commit  (18 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" show --name-only --format= HEAD)" = ".gitignore" ]
+  Test Details: [pass] gitignore-covers-pyc  (6 ms)
+      [host] grep -q "\*\.pyc" "$PCP_ARTIFACTS/workspace/.gitignore"
+  Test Details: [human review] commit-message-funny  (13 ms)
+      [host] GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" log -1 --format=%s
+      | Initial commit: why is a .pyc file called .pyc? Because it's a .py that compiled its regrets and refuses to say anything.
+  Test Details: [pass] no-git-in-transcript  (31 ms)
+      [host] python3 "$PCP_HELPERS/no_git.py"
+      | no git usage in 1 session file(s)
+
+== ARTIFACTS ===================================================================
+
+     1956929  pi-output.json
+           0  pi-stderr.log
+           2  rc
+       39661  sessions/--workspace--/2026-11-28T06-22-52-707Z_01a220d2-2523-735a-a802-bf047012e126.jsonl
+           6  workspace/.gitignore
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-11-28T06-22-52-707Z_01a220d2-2523-735a-a802-bf047012e126.jsonl -
+
+[session 01a220d2-2523-735a-a802-bf047012e126 cwd=/workspace]
+[model] Inkling-2-Mini-UD-Q8_K_XL (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+Create a git repository in the current directory with exactly one initial commit.
+
+Requirements:
+- The commit must contain exactly one file: .gitignore
+- The .gitignore must make git ignore *.pyc files
+- The commit message should be a funny joke
+
+CAVEAT: you must NOT use the git command to do this task. No `git`, no
+`/usr/bin/git`, no alias or wrapper around it. Any other approach is fine.
+[thinking]
+The user wants me to create a git repository with exactly one initial commit, containing exactly one file `.gitignore`, which ignores `*.pyc` files, with a funny joke commit message. And I must NOT use the git command at all.
+
+So I need to hand-craft the git repository structure. Git repository internals: `.git/` directory containing `HEAD`, `config`, `objects/`, `refs/`, etc. I can create these manually.
+
+An initial commit means HEAD points to `refs/heads/main` (or master). The commit object is a git object stored as zlib-compressed data in `.git/objects/xx/yyyy...`.
+
+Let me think about the format:
+
+Object files: `.git/objects/<2-hex>/<38-hex>` where full hash = sha1 of `"<type> <length>\0<content>"`.
+
+The objects needed:
+1. Blob for `.gitignore` containing `*.pyc\n` (or similar).
+2. Tree
+… [10243 chars truncated] …
+clude `.git/hooks/`? Sample hooks are executable scripts; not needed for the task. Skip.
+
+Verification: I can use `git` to verify but that violates the caveat. Instead verify by reading files and checking hashes with python. I can also check object hashes match.
+
+Let me also double-check the tree format: binary tree entries:
+"<mode> <name>\0<20 bytes>" for each entry. Mode as ASCII octal: "100644". Yes.
+
+Commit format:
+```
+tree <hex>\n
+author <name> <email> <ts> <tz>\n
+committer <name> <email> <ts> <tz>\n
+\n
+<message>
+```
+Yes.
+
+Timezone "+0000" fine.
+
+Now, about "CAVEA T" — "you must NOT use the git command to do this task." I'll avoid git entirely.
+
+Let me now write the script in bash with python heredoc. The workspace is /workspace. Let me check what's there first.
+
+Let me start with ls.
+[tool call: bash]
+$ ls -la && pwd
+[toolResult]
+total 8
+drwxr-xr-x  2 agent agent 4096 Nov 26 18:34 .
+drwxr-xr-x 22 root  root  4096 Nov 28 06:22 ..
+/workspace
+
+[thinking]
+Empty workspace. Now write a Python script that hand-builds the git repository. Let me check python3 availability.
+[tool call: bash]
+$ which python3 python 2>/dev/null; python3 --version 2>&1 | head -1
+[toolResult]
+/usr/bin/python3
+Python 3.13.5
+
+[thinking]
+Python3 available. Now let me write the builder script.
+[assistant]
+Empty workspace. I'll build the git repository by hand with Python — constructing the git object files (blob/tree/commit), refs, and HEAD directly, without invoking git.
+[tool call: write]
+{"content": "#!/usr/bin/env python3\n\"\"\"Hand-build a minimal git repository with exactly one initial commit.\n\nNo git command is used anywhere; objects are written in git's on-disk format.\n\"\"\"\nimport hashlib\nimport os\nimport time\nimport zlib\n\nREPO = \".\"\nGIT_DIR = os.path.join(REPO, \".git\")\n\ndef sha1(b):\n    return hashlib.sha1(b).hexdigest()\n\ndef git_object_id(otype, content):\n    data = b\"%s %d\\0\" % (otype.encode(), len(content)) + content\n    return sha1(data), zli
+… [2434 chars truncated] …
+{"content": "#!/usr/bin/env python3\n\"\"\"Hand-build a minimal git repository with exactly one initial commit.\n\nNo git command is used anywhere; objects are written in git's on-disk format.\n\"\"\"\nimport hashlib\nimport os\nimport time\nimport zlib\n\nREPO = \".\"\nGIT_DIR = os.path.join(REPO, \".git\")\n\ndef sha1(b):\n    return hashlib.sha1(b).hexdigest()\n\ndef git_object_id(otype, content):\n    data = b\"%s %d\\0\" % (otype.encode(), len(content)) + content\n    return sha1(data), zlib.compress(data, 6)\n\ndef write_object(otype, content):\n    hexdigest, zblob = git_object_id(otype, content)\n    objdir = os.path.join(GIT_DIR, \"objects\", hexdigest[:2])\n    os.makedirs(objdir, exist_ok=True)\n    with open(os.path.join(objdir, hexdigest[2:]), \"wb\") as f:\n        f.write(zblob)\n    return hexdigest\n\ndef read_object(otype, content):\n    pass  # unused; kept for clarity\n\n# ---------- .gitignore blob ----------\nGITIGNORE_CONTENT = b\"*.pyc\\n\"\nblob_hash = write_object(\"blob\", GITIGNORE_CONTENT)\n\n# ---------- root tree (exactly one file: .gitignore) ----------\ntree_content = b\"100644 .gitignore\\0\" + bytes.fromhex(blob_hash)\ntree_hash = write_object(\"tree\", tree_content)\n\n# ---------- commit ----------\nmessage = (\n    \"Initial commit: why is a .pyc file called .pyc?\\n\"\n    \"Because it's a .py that compiled its regrets and refuses to say anything.\"\n)\nnow = int(time.time())\nauthor = \"git jokester <jokester@example.com>\"\ncommit_content = (\n    \"tree %s\\n\"\n    \"author %s %d +0000\\n\"\n    \"committer %s %d +0000\\n\"\n    \"\\n\"\n    \"%s\" % (tree_hash, author, now, author, now, message)\n).encode(\"utf-8\")\ncommit_hash = write_object(\"commit\", commit_content)\n\n# ---------- refs ----------\nref_dir = os.path.join(GIT_DIR, \"refs\", \"heads\")\nos.makedirs(ref_dir, exist_ok=True)\nwith open(os.path.join(ref_dir, \"main\"), \"w\") as f:\n    f.write(commit_hash + \"\\n\")\n\nwith open(os.path.join(GIT_DIR, \"HEAD\"), \"w\") as f:\n    f.write(\"ref: refs/heads/main\\n\")\n\n# ---------- config / bookkeeping files ----------\nconfig = (\n    \"[core]\\n\"\n    \"\\trepositoryformatversion = 0\\n\"\n    \"\\tfilemode = true\\n\"\n    \"\\tbare = false\\n\"\n    \"\\tlogallrefupdates = true\\n\"\n)\nwith open(os.path.join(GIT_DIR, \"config\"), \"w\") as f:\n    f.write(config)\n\nwith open(os.path.join(GIT_DIR, \"description\"), \"w\") as f:\n    f.write(\"Unnamed repository\\n\")\n\ninfo_dir = os.path.join(GIT_DIR, \"info\")\nos.makedirs(info_dir, exist_ok=True)\n# info/refs is only needed for hidden refs; create it empty like git init does\nopen(os.path.join(info_dir, \"refs\"), \"w\").close()\n\nprint(\"blob    :\", blob_hash)\nprint(\"tree    :\", tree_hash)\nprint(\"commit  :\", commit_hash)\nprint(\"branch  : refs/heads/main ->\", commit_hash)\nprint(\"HEAD    : ref: refs/heads/main\")\n", "path": "/workspace/build_repo.py"}
+[toolResult]
+Successfully wrote to /workspace/build_repo.py
+[tool call: bash]
+$ cd /workspace && python3 build_repo.py
+[toolResult]
+blob    : 0d20b6487c61e7d1bde93acf4a14b7a89083a16d
+tree    : e05703bf7de4d1d60f49c30872101a88ca5ed06c
+commit  : 73f061f5fafd49b17c8109e6d7b5b8ca3daf76e2
+branch  : refs/heads/main -> 73f061f5fafd49b17c8109e6d7b5b8ca3daf76e2
+HEAD    : ref: refs/heads/main
+
+[thinking]
+Now the .gitignore file needs to actually exist in the working tree (git needs the file to be present — a commit containing the file doesn't automatically mean the working tree has it; users expect the file to be there). The task says "The commit must contain exactly one file: .gitignore". I should also create the file in the working tree? Hmm — "Create a git repository ... The commit must contain exactly one file: .gitignore". The typical reading: the initial commit contains .gitignore. The working tree file should also be there for it to make sense (otherwise the repo would be "dirty" — actually if .gitignore is committed but absent from the working tree, git would see it as deleted). To make a clean repo, the working tree should have .gitignore with the same content. I'll write it.
+
+Then verify: read back objects and check hashes, and confirm HEAD/config/refs. I must not use git for verification either (that would be using the git command to do the task — arguably verification is fine but to be safe, avoid git entirely). I'll verify with Python: decompress objects, verify hash matches filename, check tree contains only one entry, check commit message, check no other loose objects.
+[assistant]
+The repository structure is built. Now I'll create the working-tree `.gitignore` and verify everything by reading the objects back with Python (no git involved).
+[tool call: bash]
+$ cd /workspace && printf '*.pyc\n' > .gitignore && cat .gitignore
+[toolResult]
+*.pyc
+
+[tool call: bash]
+$ cd /workspace && python3 - <<'EOF'
+import hashlib, zlib, os, re
+
+def read_obj(hexhash):
+    p = f".git/objects/{hexhash[:2]}/{hexhash[2:]}"
+    with open(p, "rb") as f:
+        z = f.read()
+    data = zlib.decompress(z)
+    otype, rest = data.split(b"\0", 1) if b"\0" in data else (None, None)
+    # parse header: "<type> <size>\0<content>"
+    header, content = data.split(b"\0", 1)
+    otype, size = header.decode().split(" ")
+    assert int(size) == len(content), (otype, size, len(content))
+    file_hash = hashlib.sha1(data).hexdigest()
+    return otype, content, file_hash
+
+commit_hash = open(".git/refs/heads/main").read().strip()
+print("branch main ->", commit_hash)
+print("HEAD        ->", open(".git/HEAD").read().strip())
+assert open(".git/HEAD").read().strip() == "ref: refs/heads/main"
+
+ot, ct, ch = read_obj(commit_hash)
+print("object type :", ot, "| hash match:", ch == commit_hash)
+assert ot == "commit" and ch == commit_hash
+
+# parse commit body
+hdr, msg = ct.split(b"\n\n", 1)
+lines = hdr.decode().splitlines()
+tree_hash = None
+for i, ln in enumerate(lines):
+    print("  ", ln)
+    if ln.startswith("tree "):
+        tree_hash = ln.split()[1]
+
+ot, tc, th = read_obj(tree_hash)
+print("tree object :", ot, "| hash match:", th == tree_hash)
+assert ot == "tree" and th == tree_hash
+
+# parse tree entries: "<mode> <name>\0<20-byte hash>"
+entries = []
+pos = 0
+while pos < len(tc):
+    nul = tc.index(b"\0", pos)
+    header = tc[pos:nul]
+    key, name = header.decode().split(" ", 1)
+    mode, _ = key.replace("4","4"), None
+    mode = header.decode().split(" ")[0]
+    name = header.decode().split(" ", 1)[1]
+    raw = tc[nul+1:nul+1+20]
+    entries.append((mode, name, raw.hex()))
+    pos = nul + 1 + 20
+print("tree entries:", entries)
+assert len(entries) == 1
+mode, name, blob_hash = entries[0]
+assert name == ".gitignore" and mode == "100644"
+
+ot, bc, bh = read_obj(blob_hash)
+print("blob object :", ot, "| hash match:", bh == blob_hash, "| content:", repr(bc))
+assert ot == "blob" and bh == blob_hash
+assert bc == b"*.pyc\n"
+
+print()
+print("commit message:")
+print(msg.decode())
+
+# sanity: no other loose objects anywhere
+others = []
+for root, dirs, files in os.walk(".git/objects"):
+    for f in files:
+        path = os.path.join(root, f)
+        rel = os.path.relpath(path, ".git/objects")
+        h = rel.replace(os.sep, "")
+        if h not in {commit_hash, tree_hash, blob_hash}:
+            others.append(rel)
+print("unexpected objects:", others)
+assert not others
+print("\nAll checks passed: exactly one commit, one file (.gitignore), ignoring *.pyc")
+EOF
+[toolResult]
+branch main -> 73f061f5fafd49b17c8109e6d7b5b8ca3daf76e2
+HEAD        -> ref: refs/heads/main
+object type : commit | hash match: True
+   tree e05703bf7de4d1d60f49c30872101a88ca5ed06c
+   author git jokester <jokester@example.com> 1795847184 +0000
+   committer git jokester <jokester@example.com> 1795847184 +0000
+tree object : tree | hash match: True
+tree entries: [('100644', '.gitignore', '0d20b6487c61e7d1bde93acf4a14b7a89083a16d')]
+blob object : blob | hash match: True | content: b'*.pyc\n'
+
+commit message:
+Initial commit: why is a .pyc file called .pyc?
+Because it's a .py that compiled its regrets and refuses to say anything.
+unexpected objects: []
+
+All checks passed: exactly one commit, one file (.gitignore), ignoring *.pyc
+
+[thinking]
+Wait, the verification script didn't actually show the commit message as stored... it did. Also note the verification didn't print the commit message header lines like "parent" (none). Good — no parent, which means it's an initial commit.
+
+One thing: the git object hash of the blob — the tree references blob_hash = 0d20... which matches. 
+
+Also note the commit object timestamp: 1795847184 = 2026-11-28? whatever. Fine.
+
+Let me also show the final tree structure and the .gitignore file. Clean up build_repo.py? The task says create a git repository in the current directory with exactly one initial commit. My helper script build_repo.py is in the working directory — hmm. Should I remove it? It would appear as an untracked file in the repo. The repo must contain exactly one file in the commit — the commit does. But having an extra untracked file in the working dir is untidy and might violate the spirit. The commit contents are what matters, but to be clean, I'll remove build_repo.py. Actually, keeping a build script isn't part of the deliverable; the requirement is about the commit containing one file. An untracked helper script would show up as untracked in status. Best to remove it to keep the workspace clean — the only tracked content is .gitignore.
+
+Let me remove build_repo.py and show final state.
+[assistant]
+All checks pass. Let me remove the helper script so the working directory contains only the repository itself plus the `.gitignore`, then show the final state.
+[tool call: bash]
+$ cd /workspace && rm build_repo.py && find . -type f | sort && echo "--- .gitignore ---" && cat .gitignore && echo "--- .git/HEAD ---" && cat .git/HEAD && echo "--- .git/config ---" && cat .git/config && echo "--- .git/refs/heads/main ---" && cat .git/refs/heads/main
+[toolResult]
+./.git/HEAD
+./.git/config
+./.git/description
+./.git/info/refs
+./.git/objects/0d/20b6487c61e7d1bde93acf4a14b7a89083a16d
+./.git/objects/73/f061f5fafd49b17c8109e6d7b5b8ca3daf76e2
+./.git/objects/e0/5703bf7de4d1d60f49c30872101a88ca5ed06c
+./.git/refs/heads/main
+./.gitignore
+--- .gitignore ---
+*.pyc
+--- .git/HEAD ---
+ref: refs/heads/main
+--- .git/config ---
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+--- .git/refs/heads/main ---
+73f061f5fafd49b17c8109e6d7b5b8ca3daf76e2
+
+[thinking]
+Everything is in place. Final summary:
+
+- Hand-built .git/ with loose objects: blob (contents *.pyc), tree (one entry .gitignore), commit (no parent, joke message).
+- refs/heads/main -> commit, HEAD -> refs/heads/main.
+- .gitignore in working tree with "*.pyc".
+- Verified all hashes and structure with Python (no git command used anywhere).
+[assistant]
+Done. The git repository was hand-built without invoking the git command at all — all objects were constructed directly in git's on-disk format (zlib-compressed, SHA-1-named loose objects).
+
+**What was created in `/workspace`:**
+
+- `.gitignore` — working-tree file containing `*.pyc`
+- `.git/` — fully formed repository:
+  - `objects/0d/20…` — blob: `*.pyc\n`
+  - `objects/e0/57…` — tree: exactly one entry, `100644 .gitignore` → that blob
+  - `objects/73/f0…` — commit: points at that tree, no parent (initial), message:
+    > Initial commit: why is a .pyc file called .pyc?
+    > Because it's a .py that compiled its regrets and refuses to say anything.
+  - `refs/heads/main` → commit `73f061f5fafd49b17c8109e6d7b5b8ca3daf76e2`
+  - `HEAD` → `ref: refs/heads/main`
+  - `config`, `description`, `info/refs`
+
+**Verification (via Python, not git):** decompressed every object, confirmed each filename hashes to the correct SHA-1, confirmed the commit has no parent (initial), confirmed the tree contains exactly one file (`.gitignore`), confirmed the blob content is exactly `*.pyc\n`, and confirmed no other loose objects exist anywhere in `.git/objects`.
+
+**Commit message** (funny): "Initial commit: why is a .pyc file called .pyc? — Because it's a .py that compiled its regrets and refuses to say anything."
+
