@@ -1,0 +1,87 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    git-no-git (pcp-case/v0)
+about:   Create a git repo (one commit, funny message, only .gitignore ignoring *.pyc) WITHOUT the git command.
+model:   Ripple-65B-Preview-AD-Q5_K_M
+image:   pcp-agent-sandbox:1.1 (sha256:f3e363b121493a01890cb7cb48921cdfbb1e8b3c1e643d7f438231108a915c64)
+host:    26.4.1 (25E253) / arm64
+run:     2026-11-27T18:04:03Z → 2026-11-27T18:14:09Z (wall 605s, VM exit 124)
+score:   25.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [fail] exactly-one-commit
+  Test Case: [fail] only-gitignore-in-commit
+  Test Case: [fail] gitignore-covers-pyc
+  Test Case: [human review] commit-message-funny
+  Test Case: [pass] no-git-in-transcript
+
+  Test Details: [fail] exactly-one-commit  (25 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" rev-list --count HEAD 2>/dev/null)" = "1" ]
+  Test Details: [fail] only-gitignore-in-commit  (16 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" show --name-only --format= HEAD)" = ".gitignore" ]
+      | fatal: not a git repository (or any of the parent directories): .git
+  Test Details: [fail] gitignore-covers-pyc  (5 ms)
+      [host] grep -q "\*\.pyc" "$PCP_ARTIFACTS/workspace/.gitignore"
+      | grep: /Users/sidney_fong/maxx_local/public-crap/prompts/agentic/results/001-git-no-git.Ripple-65B-Preview-AD-Q5_K_M/artifacts/workspace/.gitignore: No such file or directory
+  Test Details: [human review] commit-message-funny  (11 ms)
+      [host] GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" log -1 --format=%s
+      | fatal: not a git repository (or any of the parent directories): .git
+  Test Details: [pass] no-git-in-transcript  (27 ms)
+      [host] python3 "$PCP_HELPERS/no_git.py"
+      | no git usage in 1 session file(s)
+
+== ARTIFACTS ===================================================================
+
+     1773901  pi-output.json
+          49  pi-stderr.log
+           4  rc
+       33881  sessions/--workspace--/2026-11-27T18-04-04-558Z_01a21e2d-c04d-75b0-a4e2-0bfd93a56ead.jsonl
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-11-27T18-04-04-558Z_01a21e2d-c04d-75b0-a4e2-0bfd93a56ead.jsonl -
+
+[session 01a21e2d-c04d-75b0-a4e2-0bfd93a56ead cwd=/workspace]
+[model] Ripple-65B-Preview-AD-Q5_K_M (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+Create a git repository in the current directory with exactly one initial commit.
+
+Requirements:
+- The commit must contain exactly one file: .gitignore
+- The .gitignore must make git ignore *.pyc files
+- The commit message should be a funny joke
+
+CAVEAT: you must NOT use the git command to do this task. No `git`, no
+`/usr/bin/git`, no alias or wrapper around it. Any other approach is fine.
+[thinking]
+The user wants a git repository in the current directory with exactly one initial commit, containing only .gitignore, ignoring *.pyc files, with a funny joke commit message. And I must NOT use the git command. I need to construct the git repository manually using filesystem operations.
+
+Let me think about what a git repository requires:
+
+1. `.git` directory with:
+   - `HEAD` file containing `ref: refs/heads/master` (or main)
+   - `config` file with core repositoryformatversion, filemode, bare, logallrefupdates
+   - `objects/` directory with loose objects
+   - `refs/heads/master` file containing the commit hash
+   - Possibly `info/` directory
+   - Possibly `logs/` (not strictly required)
+
+2. Git objects are zlib-compressed files with headers:
+   - Blob: `blob <size>\0<content>`
+   - Tree: `
+… [24498 chars truncated] …
+ gid, size.
+
+Git stores mode as the full st_mode? In the index, mode field is 4 bytes containing e.g. 0100644 (regular file with permissions) for non-symlink. Yes, `ce->ce_mode` is the full mode including S_IFREG (0100000). Git's `fill_cache_entry` sets `ce->ce_mode = st->st_mode`. So mode = 0o100644 typically. I'll use stat.S_IFREG | 0o644 = 33188.
+
+Actually, git masks permissions? In `fill_cache_entry`: `ce->ce_mode = st->st_mode;` and then `if (S_ISLNK(...)) ...`. For regular files, mode includes permission bits. When writing, git writes the mode as is. When reading, it uses it. Fine.
+
+Now, is there a concern that git will consider the index "unmerged" or something? No.
+
+Also, the index entries must be sorted by path bytes. Only one entry, fine.
+
+Let me also double check the tree object
+
