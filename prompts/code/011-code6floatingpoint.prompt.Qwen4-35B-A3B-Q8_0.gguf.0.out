@@ -1,0 +1,59 @@
+## Q1.
+
+**Output: `inf`** (the loop terminates and prints `inf`).
+
+**Why:**
+
+- The loop adds `1.0` repeatedly. For a while this works exactly as you'd expect: `1.0, 2.0, 3.0, …`
+- Once `x` reaches `2^53 = 9007199254740992.0`, the spacing (ULP) between consecutive doubles is exactly `1.0`, so adding `1.0` still changes the value.
+- But at `x = 2^54 = 18014398509481984.0`, the ULP is `2.0`. Adding `1.0` to it gives a value exactly halfway between `2^54` and `2^54 + 2`, and IEEE 754 round-to-nearest-even (ties-to-even) rounds it **back down to `2^54`**.
+- So `x` gets stuck at `2^54` forever — it never reaches `inf`, and `2^54 < inf` is always true.
+
+**So the loop never terminates.** The program hangs in an infinite loop and prints nothing.
+
+(If you want it to actually terminate, you'd need to break out when `x` stops changing, e.g. `if x + 1.0 == x: break`. Then the answer would be `inf`.)
+
+---
+
+## Q2.
+
+**Output: `inf`** — and yes, this one *does* terminate, unlike Q1.
+
+**Why:**
+
+- Multiplying by `1.001` grows `x` geometrically, so it passes through every magnitude range quickly (it reaches `2^54` in only about `ln(2^54)/ln(1.001) ≈ 37,400` iterations).
+- The key difference: multiplication is *not* subject to the "adding 1.0 gets rounded away" trap. Once `x` is large, `x * 1.001` is a value strictly greater than `x` that is representable (or rounds up), so `x` keeps increasing.
+- Eventually `x` grows past the largest finite double, `1.7976931348623157e+308` (≈ `2^1024 - 2^971`). Multiplying that by `1.001` overflows, and IEEE 754 default overflow behavior (round-to-nearest) returns `+inf`.
+- Then `inf < inf` is `False`, the loop exits, and it prints `inf`.
+
+**Difference from Q1:** Q2 terminates and prints `inf`; Q1 never terminates at all. The reason is that repeated addition of a small constant eventually becomes a no-op due to rounding, whereas repeated multiplication by a factor > 1 always makes progress and eventually overflows to infinity.
+
+---
+
+## Q3.
+
+**Yes** — there are inputs that make the program print `"Done"`.
+
+The loop only exits when `x` becomes `inf` (or `NaN`, since `NaN < inf` is `False`). So we need `inc` such that repeated addition reaches `inf` (or produces `NaN`).
+
+**Examples that work:**
+
+1. **`inc = 1e308`** (or any large finite value, e.g. `1e307`, `1.5e308`).
+   Adding it repeatedly overflows to `inf` after a few thousand iterations, the loop exits, and `"Done"` is printed.
+
+2. **`inc = math.inf`** — you can type `inf` at the prompt (Python's `float()` accepts `"inf"`).
+   Then `x = 0.0 + inf = inf`, `inf < inf` is `False`, loop exits immediately, prints `"Done"`.
+
+3. **`inc = float('nan')`** (type `nan` at the prompt).
+   `x = 0.0 + nan = nan`, and `nan < inf` is `False`, so the loop exits immediately and prints `"Done"`.
+
+**Inputs that do *not* work (loop forever):**
+
+- `inc = 0.0` → `x` stays `0.0` forever.
+- `inc = 1.0` → same rounding trap as Q1; `x` sticks at `2^54`.
+- Any very small positive value like `1e-20` → `x` gets stuck once `x` is large enough that `inc` is below the ULP (it stalls at some finite value < `inf`).
+- Negative values like `-1.0` → `x` decreases toward `-inf`, and `-inf < inf` is `True`, so it loops forever.
+
+**Rule of thumb:** the program terminates iff `inc > 0` and `inc` is large enough that the sum escapes the "rounding plateau" — practically, `inc` must be big enough (roughly `> 2^-53` relative to the final value) that it can push `x` all the way to overflow. [end of text]
+
+

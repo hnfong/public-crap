@@ -1,0 +1,146 @@
+```java
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Reads text from standard input, extracts all numbers that may carry a size
+ * suffix (k/K, m/M, g/G), converts them to their base value (k = 1024,
+ * m = 1024^2, g = 1024^3), sums them up and prints the total together with
+ * the total expressed in kilobytes, megabytes and gigabytes.
+ *
+ * Numbers may use commas as thousand separators (e.g. 500,000K).
+ */
+public final class Main {
+
+    private static final BigDecimal KILO = new BigDecimal("1024");
+    private static final BigDecimal MEGA = KILO.multiply(KILO);
+    private static final BigDecimal GIGA = MEGA.multiply(KILO);
+
+    private static final MathContext MC = MathContext.DECIMAL128;
+
+    /**
+     * Matches a number with an optional suffix.
+     *
+     * Group 1: the integer part, possibly containing commas as separators.
+     * Group 2: the fractional part (including the dot), optional.
+     * Group 3: the suffix letter (k, K, m, M, g, G), optional.
+     */
+    private static final Pattern NUMBER_PATTERN = Pattern.compile(
+            "(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d+))?([kKmMgG]?)");
+
+    private Main() {
+    }
+
+    public static void main(final String[] args) {
+        final String input = readAll();
+        final BigDecimal total = sum(input);
+
+        System.out.println(trim(total.setScale(1, RoundingMode.HALF_UP)));
+        System.out.println(trim(total.divide(KILO, MC).setScale(1, RoundingMode.HALF_UP)) + " k");
+        System.out.println(trim(total.divide(MEGA, MC).setScale(1, RoundingMode.HALF_UP)) + " M");
+        System.out.println(trim(total.divide(GIGA, MC).setScale(1, RoundingMode.HALF_UP)) + " G");
+    }
+
+    private static String readAll() {
+        final StringBuilder builder = new StringBuilder();
+        final BufferedReader reader =
+                new BufferedReader(new InputStreamReader(System.in));
+        try {
+            char[] buffer = new char[8192];
+            int read;
+            while ((read = reader.read(buffer)) != -1) {
+                builder.append(buffer, 0, read);
+            }
+        } catch (IOException e) {
+            System.err.println("Failed to read input: " + e.getMessage());
+        }
+        return builder.toString();
+    }
+
+    private static BigDecimal sum(final String input) {
+        final List<BigDecimal> values = extract(input);
+        BigDecimal total = BigDecimal.ZERO;
+        for (BigDecimal value : values) {
+            total = total.add(value, MC);
+        }
+        return total;
+    }
+
+    private static List<BigDecimal> extract(final String input) {
+        final List<BigDecimal> values = new ArrayList<BigDecimal>();
+        if (input == null || input.isEmpty()) {
+            return values;
+        }
+        final Matcher matcher = NUMBER_PATTERN.matcher(input);
+        while (matcher.find()) {
+            final BigDecimal value = toBaseValue(matcher.group(1), matcher.group(2),
+                    matcher.group(3));
+            if (value != null) {
+                values.add(value);
+            }
+        }
+        return values;
+    }
+
+    private static BigDecimal toBaseValue(final String integerPart, final String fractionPart,
+                                          final String suffix) {
+        if (integerPart == null) {
+            return null;
+        }
+        final StringBuilder number = new StringBuilder(integerPart.replace(",", ""));
+        if (fractionPart != null && !fractionPart.isEmpty()) {
+            number.append('.').append(fractionPart);
+        }
+
+        final BigDecimal value;
+        try {
+            value = new BigDecimal(number.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+
+        BigDecimal multiplier = BigDecimal.ONE;
+        if (suffix != null && !suffix.isEmpty()) {
+            switch (suffix.charAt(0)) {
+                case 'k':
+                case 'K':
+                    multiplier = KILO;
+                    break;
+                case 'm':
+                case 'M':
+                    multiplier = MEGA;
+                    break;
+                case 'g':
+                case 'G':
+                    multiplier = GIGA;
+                    break;
+                default:
+                    multiplier = BigDecimal.ONE;
+                    break;
+            }
+        }
+        return value.multiply(multiplier, MC);
+    }
+
+    /**
+     * Formats a value with one decimal place, dropping a trailing ".0".
+     */
+    private static String trim(final BigDecimal value) {
+        String text = value.toPlainString();
+        if (text.endsWith(".0")) {
+            text = text.substring(0, text.length() - 2);
+        }
+        return text;
+    }
+}
+``` [end of text]
+
+

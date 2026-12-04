@@ -1,0 +1,94 @@
+## Intended Purpose
+
+The function implements a **single pass of Quicksort**. It picks the first element as a pivot, partitions the remaining elements into those less-than-or-equal and those greater-than the pivot, then concatenates: `left_partition + [pivot] + right_partition`.
+
+Note: this is only *one pass*, not a full sort — there's no recursion. It produces a partially ordered list where the pivot is in a "roughly correct" position, but the sub-lists are unsorted.
+
+---
+
+## Code Review
+
+### Correctness / Logic
+
+- **No recursion**: The function performs only one partition step. If the intent was a full quicksort, it's missing the recursive calls on `l` and `r`.
+- **Pivot duplication risk**: If the pivot value appears multiple times in the list, `p = a[0]` is placed once, but all equal elements go into `l` (since `x <= p`). This is fine for correctness of a single pass, but worth noting.
+
+### Style
+
+- **Missing whitespace**: `return l + [p,] + r` — there's no space after `return` on the same line as the `if`. Actually, looking again, the `if` and `return` are on the same line (`if len(a) <= 1: return a`), which is valid but unconventional for anything beyond trivial guards.
+- **Trailing comma in list literal**: `[p,]` — the trailing comma is unnecessary and slightly unusual. `[p]` is cleaner.
+- **Single-line `if` with `return`**: `if len(a) <= 1: return a` works but is generally discouraged in PEP 8 style for non-trivial functions.
+
+### Efficiency
+
+- **Two full iterations over `a[1:]`**: The list is scanned twice (once for `l`, once for `r`). A single pass with a manual loop would be more efficient.
+- **`a[1:]` creates a copy**: Slicing creates a new list each time, and it's done **twice**. This is O(n) memory each time.
+- **`l + [p] + r` creates yet another list**: Three list allocations for the result. In-place partitioning (as in real quicksort) would avoid this entirely.
+- **Overall**: O(n) time and O(n) extra space per call, which is fine for a single pass, but a real quicksort implementation would partition in-place.
+
+### Other Notes
+
+- **No type hints**: Adding type annotations would improve readability.
+- **No docstring**: The function's purpose isn't documented.
+- **Pivot choice**: Always picking the first element is a known weakness — it degrades to O(n²) on already-sorted input. A median-of-three or random pivot would be more robust.
+
+---
+
+## Rust Implementation
+
+Here's a proper, recursive quicksort in Rust incorporating the fixes:
+
+```rust
+/// Performs an in-place quicksort on a vector of integers.
+///
+/// Uses the Lomuto partition scheme with the last element as pivot
+/// to avoid the "first element" worst-case on sorted input.
+fn quicksort<T: Ord + Clone>(arr: &mut [T]) {
+    if arr.len() <= 1 {
+        return;
+    }
+
+    let pivot_idx = partition(arr);
+
+    // Recursively sort both halves
+    quicksort(&mut arr[..pivot_idx]);
+    quicksort(&mut arr[pivot_idx + 1..]);
+}
+
+/// Lomuto partition scheme: places the pivot in its correct sorted position
+/// and returns its final index. Elements <= pivot go left, > pivot go right.
+fn partition<T: Ord + Clone>(arr: &mut [T]) -> usize {
+    let len = arr.len();
+    let pivot_idx = len - 1;
+
+    let mut i = 0; // boundary for elements <= pivot
+    for j in 0..pivot_idx {
+        if arr[j] <= arr[pivot_idx] {
+            arr.swap(i, j);
+            i += 1;
+        }
+    }
+    // Place pivot in its correct position
+    arr.swap(i, pivot_idx);
+    i
+}
+
+fn main() {
+    let mut data = vec![3, 6, 8, 10, 1, 2, 1];
+    println!("Before: {:?}", data);
+    quicksort(&mut data);
+    println!("After:  {:?}", data);
+}
+```
+
+### Key improvements over the original:
+
+| Aspect | Original Python | Rust version |
+|---|---|---|
+| **Completeness** | Single pass only | Full recursive sort |
+| **Memory** | O(n) copies per call | O(log n) stack space, in-place |
+| **Pivot choice** | Always first element | Last element (Lomuto scheme) |
+| **Style** | No types, no docs | Typed, documented |
+| **Efficiency** | 2 scans + 3 allocations | 1 scan, 0 allocations | [end of text]
+
+

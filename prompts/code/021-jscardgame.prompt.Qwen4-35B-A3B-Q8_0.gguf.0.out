@@ -1,0 +1,178 @@
+Let me design a solitaire variant with a twist. I'll create a Klondike-style solitaire where you can also build sequences in reverse order (descending) as an alternative to the traditional ascending build.
+
+```html
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Flux Solitaire</title><style>
+body{background:#1a5c2a;font-family:Arial;margin:0;padding:10px;color:#fff}
+h1{font-size:18px;margin:5px}
+#info{font-size:12px;margin:5px}
+#board{display:flex;gap:10px}
+.col{display:flex;flex-direction:column;gap:5px}
+#tableau{display:flex;gap:8px;margin-top:10px}
+.stack{position:relative;width:80px;height:110px}
+.card{position:absolute;width:80px;height:110px;border-radius:6px;background:#fff;color:#000;box-shadow:0 1px 3px #000;cursor:pointer;font-size:16px;padding:4px;box-sizing:border-box;user-select:none}
+.card.red{color:#c00}
+.card.back{background:repeating-linear-gradient(45deg,#2244aa,#2244aa 6px,#3355cc 6px,#3355cc 12px);color:transparent}
+.slot{width:80px;height:110px;border:2px dashed #ffffff55;border-radius:6px;box-sizing:border-box}
+#msg{margin-top:10px;font-size:14px;min-height:20px}
+button{background:#fff;color:#1a5c2a;border:0;padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:bold}
+</style></head><body>
+<h1>Flux Solitaire</h1>
+<div id="info">Build foundations up by suit. Tableau builds DOWN in any suit — or flip the polarity with the Flux button!</div>
+<div id="board">
+<div class="col"><div class="slot" id="stock"></div><div id="stockCount"></div></div>
+<div class="col"><div class="slot" id="waste"></div></div>
+<div class="col"><div class="slot" id="f0"></div></div>
+<div class="col"><div class="slot" id="f1"></div></div>
+<div class="col"><div class="slot" id="f2"></div></div>
+<div class="col"><div class="slot" id="f3"></div></div>
+<div class="col"><button id="flux">FLUX</button><button id="new">NEW</button></div>
+</div>
+<div id="tableau"></div>
+<div id="msg"></div>
+<script>
+let S=[],W=[],F=[[],[],[],[]],T=[[],[],[],[],[],[],[]],sel=null,dir=1,moves=0;
+const SU=['♠','♥','♦','♣'],RANK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const red=c=>c.s==1||c.s==2;
+function deal(){S=[];for(let s=0;s<4;s++)for(let r=0;r<13;r++)S.push({s,r,up:0});
+for(let i=S.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[S[i],S[j]]=[S[j],S[i]]}
+W=[];F=[[],[],[],[]];T=[[],[],[],[],[],[],[]];sel=null;moves=0;
+for(let i=0;i<7;i++)for(let j=i;j<7;j++){let c=S.pop();c.up=(j==i);T[j].push(c)}
+msg('');draw()}
+function msg(t){document.getElementById('msg').textContent=t}
+function canStack(c,pile){if(!pile.length)return c.r==12;let t=pile[pile.length-1];return dir>0?c.r==t.r-1:c.r==t.r+1}
+function canFound(c,f){let p=F[f];if(!p.length)return c.r==0;return c.s==p[p.length-1].s&&c.r==p[p.length-1].r+1}
+function draw(){
+let b=document.getElementById('board');
+document.getElementById('stock').innerHTML=S.length?'<div class="card back"></div>':'';
+document.getElementById('stockCount').textContent=S.length;
+document.getElementById('waste').innerHTML=W.length?cardHTML(W[W.length-1],0,0,'w'):'<div class="slot"></div>';
+for(let i=0;i<4;i++)document.getElementById('f'+i).innerHTML=F[i].length?cardHTML(F[i][F[i].length-1],0,0,'f'+i):'<div class="slot"></div>';
+let tb=document.getElementById('tableau');tb.innerHTML='';
+for(let i=0;i<7;i++){let st=document.createElement('div');st.className='stack';
+if(!T[i].length)st.innerHTML='<div class="slot"></div>';
+T[i].forEach((c,j)=>{let d=document.createElement('div');d.innerHTML=cardHTML(c,j*22,0,'t'+i,j);st.appendChild(d.firstChild)});
+tb.appendChild(st)}
+document.getElementById('flux').textContent='FLUX '+(dir>0?'▼':'▲');
+}
+function cardHTML(c,y,x,id,j){
+let selMark=sel&&sel.id==id?'outline:3px solid yellow;':'';
+return `<div class="card ${red(c)?'red':''} ${c.up?'':'back'}" style="top:${y}px;left:${x}px;${selMark}" onclick="click('${id}',${j===undefined?-1:j})">${c.up?RANK[c.r]+SU[c.s]:''}</div>`}
+function find(id){
+if(id=='w')return{pile:W,idx:W.length-1,src:'w'};
+if(id[0]=='f')return{pile:F[+id[1]],idx:F[+id[1]].length-1,src:id};
+let i=+id[1];return{pile:T[i],idx:+id[2],src:'t'+i}}
+function click(id,j){
+let f=find(id);let c=f.pile[f.idx];
+if(!c.up){if(f.src[0]=='t'){c.up=1;draw()}return}
+if(sel){
+let s=find(sel);let sc=s.pile[s.idx];
+if(s.src==id){sel=null;draw();return}
+let ok=false;
+if(f.src[0]=='f'&&s.pile.length==1&&canFound(sc,F[+f.src[1]])){F[+f.src[1]].push(sc);s.pile.pop();ok=1}
+else if(f.src[0]=='t'&&s.pile.length==1&&canStack(sc,f.pile)){
+let moving=s.pile.splice(s.idx);T[+f.src[1]].push(...moving);ok=1}
+if(ok){moves++;if(f.src[0]=='t'&&!f.pile[f.pile.length-1]?.up&&f.src[0]=='t'){let p=f.pile;if(p.length)p[p.length-1].up=1}
+if(s.src=='t'&&s.pile.length&&!s.pile[s.pile.length-1].up)s.pile[s.pile.length-1].up=1;
+sel=null;check();draw();return}
+sel=id;draw();return}
+sel=id;draw()}
+function check(){
+if(F.every(f=>f.length==13))msg('YOU WIN! Moves: '+moves)}
+document.getElementById('stock').onclick=()=>{
+if(S.length){let c=S.pop();c.up=1;W.push(c)}else{if(W.length){S=W.reverse().map(c=>(c.up=0,c));W=[]}}
+sel=null;draw()};
+document.getElementById('flux').onclick=()=>{dir*=-1;msg('Polarity '+(dir>0?'DOWN':'UP'));draw()};
+document.getElementById('new').onclick=deal;
+deal();
+</script></body></html>
+```
+
+Wait, I need to make sure the first line is exactly `<!DOCTYPE html><html>`. Let me fix that.
+
+```html
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Flux Solitaire</title><style>
+body{background:#1a5c2a;font-family:Arial;margin:0;padding:10px;color:#fff}
+h1{font-size:18px;margin:5px}
+#info{font-size:12px;margin:5px}
+#board{display:flex;gap:10px}
+.col{display:flex;flex-direction:column;gap:5px}
+#tableau{display:flex;gap:8px;margin-top:10px}
+.stack{position:relative;width:80px;height:110px}
+.card{position:absolute;width:80px;height:110px;border-radius:6px;background:#fff;color:#000;box-shadow:0 1px 3px #000;cursor:pointer;font-size:16px;padding:4px;box-sizing:border-box;user-select:none}
+.card.red{color:#c00}
+.card.back{background:repeating-linear-gradient(45deg,#2244aa,#2244aa 6px,#3355cc 6px,#3355cc 12px);color:transparent}
+.slot{width:80px;height:110px;border:2px dashed #ffffff55;border-radius:6px;box-sizing:border-box}
+#msg{margin-top:10px;font-size:14px;min-height:20px}
+button{background:#fff;color:#1a5c2a;border:0;padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:bold}
+</style></head><body>
+<h1>Flux Solitaire</h1>
+<div id="info">Build foundations up by suit. Tableau builds DOWN in any suit — or flip the polarity with the Flux button!</div>
+<div id="board">
+<div class="col"><div class="slot" id="stock"></div><div id="stockCount"></div></div>
+<div class="col"><div class="slot" id="waste"></div></div>
+<div class="col"><div class="slot" id="f0"></div></div>
+<div class="col"><div class="slot" id="f1"></div></div>
+<div class="col"><div class="slot" id="f2"></div></div>
+<div class="col"><div class="slot" id="f3"></div></div>
+<div class="col"><button id="flux">FLUX</button><button id="new">NEW</button></div>
+</div>
+<div id="tableau"></div>
+<div id="msg"></div>
+<script>
+let S=[],W=[],F=[[],[],[],[]],T=[[],[],[],[],[],[],[]],sel=null,dir=1,moves=0;
+const SU=['♠','♥','♦','♣'],RANK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const red=c=>c.s==1||c.s==2;
+function deal(){S=[];for(let s=0;s<4;s++)for(let r=0;r<13;r++)S.push({s,r,up:0});
+for(let i=S.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[S[i],S[j]]=[S[j],S[i]]}
+W=[];F=[[],[],[],[]];T=[[],[],[],[],[],[],[]];sel=null;moves=0;
+for(let i=0;i<7;i++)for(let j=i;j<7;j++){let c=S.pop();c.up=(j==i);T[j].push(c)}
+msg('');draw()}
+function msg(t){document.getElementById('msg').textContent=t}
+function canStack(c,pile){if(!pile.length)return c.r==12;let t=pile[pile.length-1];return dir>0?c.r==t.r-1:c.r==t.r+1}
+function canFound(c,f){let p=F[f];if(!p.length)return c.r==0;return c.s==p[p.length-1].s&&c.r==p[p.length-1].r+1}
+function draw(){
+document.getElementById('stock').innerHTML=S.length?'<div class="card back"></div>':'';
+document.getElementById('stockCount').textContent=S.length;
+document.getElementById('waste').innerHTML=W.length?cardHTML(W[W.length-1],0,0,'w'):'<div class="slot"></div>';
+for(let i=0;i<4;i++)document.getElementById('f'+i).innerHTML=F[i].length?cardHTML(F[i][F[i].length-1],0,0,'f'+i):'<div class="slot"></div>';
+let tb=document.getElementById('tableau');tb.innerHTML='';
+for(let i=0;i<7;i++){let st=document.createElement('div');st.className='stack';
+if(!T[i].length)st.innerHTML='<div class="slot"></div>';
+T[i].forEach((c,j)=>{let d=document.createElement('div');d.innerHTML=cardHTML(c,j*22,0,'t'+i,j);st.appendChild(d.firstChild)});
+tb.appendChild(st)}
+document.getElementById('flux').textContent='FLUX '+(dir>0?'▼':'▲');
+}
+function cardHTML(c,y,x,id,j){
+let selMark=sel&&sel.id==id?'outline:3px solid yellow;':'';
+return `<div class="card ${red(c)?'red':''} ${c.up?'':'back'}" style="top:${y}px;left:${x}px;${selMark}" onclick="click('${id}',${j===undefined?-1:j})">${c.up?RANK[c.r]+SU[c.s]:''}</div>`}
+function find(id){
+if(id=='w')return{pile:W,idx:W.length-1,src:'w'};
+if(id[0]=='f')return{pile:F[+id[1]],idx:F[+id[1]].length-1,src:id};
+let i=+id[1];return{pile:T[i],idx:+id[2],src:'t'+i}}
+function click(id,j){
+let f=find(id);let c=f.pile[f.idx];
+if(!c.up){if(f.src[0]=='t'){c.up=1;draw()}return}
+if(sel){
+let s=find(sel);let sc=s.pile[s.idx];
+if(s.src==id){sel=null;draw();return}
+let ok=false;
+if(f.src[0]=='f'&&s.pile.length==1&&canFound(sc,F[+f.src[1]])){F[+f.src[1]].push(sc);s.pile.pop();ok=1}
+else if(f.src[0]=='t'&&s.pile.length==1&&canStack(sc,f.pile)){
+let moving=s.pile.splice(s.idx);T[+f.src[1]].push(...moving);ok=1}
+if(ok){moves++;if(f.src[0]=='t'&&!f.pile[f.pile.length-1]?.up&&f.src[0]=='t'){let p=f.pile;if(p.length)p[p.length-1].up=1}
+if(s.src=='t'&&s.pile.length&&!s.pile[s.pile.length-1].up)s.pile[s.pile.length-1].up=1;
+sel=null;check();draw();return}
+sel=id;draw();return}
+sel=id;draw()}
+function check(){
+if(F.every(f=>f.length==13))msg('YOU WIN! Moves: '+moves)}
+document.getElementById('stock').onclick=()=>{
+if(S.length){let c=S.pop();c.up=1;W.push(c)}else{if(W.length){S=W.reverse().map(c=>(c.up=0,c));W=[]}}
+sel=null;draw()};
+document.getElementById('flux').onclick=()=>{dir*=-1;msg('Polarity '+(dir>0?'DOWN':'UP'));draw()};
+document.getElementById('new').onclick=deal;
+deal();
+</script></body></html>
+``` [end of text]
+
+

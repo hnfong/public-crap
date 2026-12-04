@@ -790,6 +790,16 @@ class OlmoTemplate:
 <|assistant|>
 """.strip() + "\n"
 
+class FlintNoThinkingTemplate:
+    def templated_prompt(self):
+        return f"""
+<|system|>
+{self.system_message()}
+<|user|>
+{self.prompt()}
+<|assistant|><think></think>
+""".strip() + "\n"
+
 class Llama3TemplateMixin:
     def templated_prompt(self):
         return f"""
@@ -948,6 +958,7 @@ NAME_MATCH_OVERRIDE = [
     ("SmolLM3-", ChatMLTemplateMixin),
     ("Seed-", SeedTemplateMixin),
     ("Olmo-", ChatMLTemplateMixin),
+    ("MiniCPM5-15B-A2.5B", Qwen35NoThinkingTemplateMixin),
 
     ("GLM-5.3", GLMNoThinkTemplateMixin),
     ("GLM-5.2", GLMNoThinkTemplateMixin),
@@ -970,6 +981,7 @@ NAME_MATCH_OVERRIDE = [
     ("Hunyuan-", HuanyuanNoThinkTemplateMixin),
     ("SmallThinker-", ChatMLTemplateMixin),
     ("OLMo-2-", OlmoTemplate),
+    ("flint-", FlintNoThinkingTemplate),
     ("Athene-V2", ChatMLTemplateMixin),
     ("DeepSeek-V2-Lite", DeepSeekV2LiteMixin),
     ("DeepSeek-V2.5", DeepSeekV25Mixin),
@@ -989,6 +1001,7 @@ NAME_MATCH_OVERRIDE = [
     ("Qwen3.5", Qwen35NoThinkingTemplateMixin),
     ("Qwen3.6", Qwen35NoThinkingTemplateMixin),
     ("Qwen3.8", Qwen35NoThinkingTemplateMixin),
+    ("Qwen4-", Qwen35NoThinkingTemplateMixin),
     ("Qwen2", QwenTemplateMixin),
     ("Qwen3-", Qwen3TemplateMixin),
     ("command-r-plus", CommandRPlusTemplateMixin),
@@ -1001,7 +1014,7 @@ NAME_MATCH_OVERRIDE = [
     ("GLM-5", GLMTemplateMixin),
     ("llama-2", LlamaTemplateMixin),
     ("llama-3", Llama3TemplateMixin),
-    ("minicpm", MiniCPMTemplateMixin),
+    # ("minicpm", MiniCPMTemplateMixin),
     ("mixtral-8x7b-instruct", LlamaTemplateMixin),
     ("orange", ChatMLTemplateMixin),
     ("phi-3", Phi3TemplateMixin),

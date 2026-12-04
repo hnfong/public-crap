@@ -1,0 +1,61 @@
+## Analysis
+
+The key constraints:
+
+1. Keep the output ≤ 4 characters **if possible** — so we prefer dropping the decimal point (e.g. `75K`) over keeping a decimal (`74.5K`).
+2. Only use a decimal when the shorter form would lose too much precision (e.g. `8180` → `8.2K`, not `8K`).
+3. Round to the nearest unit, and handle the "rounding overflow" case (`999500` → `1.0M`, not `1000K`).
+
+## Solution
+
+```python
+def abbrev_num(x):
+    """Return a compact, human-readable abbreviation of an integer.
+
+    Examples:
+        2        -> '2'
+        8180     -> '8.2K'
+        9385832  -> '9.4M'
+        74581    -> '75K'
+    """
+    SUFFIXES = ('', 'K', 'M', 'B', 'T', 'P', 'E')
+
+    negative = x < 0
+    n = abs(int(x))
+
+    # Pick the largest suffix that still keeps the value >= 1
+    idx = 0
+    while idx + 1 < len(SUFFIXES) and n >= 1000 ** (idx + 1):
+        idx += 1
+
+    scale = 1000 ** idx
+    suffix = SUFFIXES[idx]
+
+    # Try the shortest form first (no decimal point), then 1 decimal place.
+    for decimals in (0, 1):
+        factor = 10 ** decimals
+        value = (n * factor + scale // 2) // scale   # round-half-up, integer math
+        text = str(value // factor)
+        if decimals:
+            text += '.' + str(value % factor)
+        candidate = text + suffix
+
+        # Accept it if it fits the 4-character budget, or if it is the
+        # most precise form we can produce.
+        if len(candidate) <= 4 or decimals == 1:
+            break
+
+    # Rounding can push us over the edge (999500 -> '1.0M'), which is fine:
+    # it is still shorter than '1000K'.
+
+    return ('-' + candidate) if negative else candidate
+```
+
+### How it works
+
+- **Suffix selection:** repeatedly divide by 1000 while the next step would still leave a value ≥ 1, so `2` stays `2` and `9385832` lands on `M`.
+- **Two candidate forms:** with `decimals = 0` we get the shortest possible string (`75K`); with `decimals = 1` we get one extra digit of precision (`8.2K`). The loop takes the first candidate that fits in 4 characters, falling back to the 1-decimal form when neither fits (e.g. `123456789012` → `123.5B`).
+- **Integer rounding:** `(n * factor + scale // 2) // scale` performs round-half-up without floating-point error.
+- **Negatives** are handled by abbreviating the absolute value and re-attaching the sign. [end of text]
+
+

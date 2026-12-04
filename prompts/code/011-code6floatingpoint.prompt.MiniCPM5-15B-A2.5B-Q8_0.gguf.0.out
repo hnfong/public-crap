@@ -1,0 +1,99 @@
+# Q1
+
+```python
+import math
+x = 0.0
+while x < math.inf:
+    x += 1.0
+print(x)
+```
+
+**Analysis:** `x` starts at `0.0`. Each iteration adds `1.0`. In IEEE 754 double precision, `1.0` is exactly representable, and adding `1.0` to a finite value keeps it finite until we reach the largest finite double, which is `2^1024 - 2^971 ≈ 1.7976931348623157e+308`.
+
+The sequence of values is `0.0, 1.0, 2.0, ..., 2^1023` (all exactly representable as integers up to 2^53, and beyond that as powers of two / multiples of large powers of two). When `x` reaches `2^1023`, adding `1.0` does **not** change the value, because `2^1023 + 1` is not representable — the ULP at `2^1023` is `2^(1023-52) = 2^971`, which is much larger than `1.0`. So `x` becomes stuck at `2^1023` forever.
+
+Since `2^1023 < math.inf`, the loop condition `x < math.inf` remains `True` forever, and the loop never terminates.
+
+**Output:** The program **never terminates** (infinite loop). There is no printed output.
+
+---
+
+# Q2
+
+```python
+import math
+x = 1.0
+while x < math.inf:
+    x = x * 1.001
+print(x)
+```
+
+**Analysis:** Here `x` is multiplied by `1.001` each iteration. `1.001` is **not** exactly representable in binary floating point; it is stored as the nearest double, approximately `1.0009999999999998898...`. So each multiplication is by a value slightly less than `1.001`.
+
+The question is whether `x` grows without bound (eventually exceeding `math.inf`, which is impossible for finite doubles — the largest finite double is `~1.8e308`, and overflow to `inf` occurs only on multiplication that exceeds it, but here we're multiplying, not adding, and `inf` is not produced by multiplication of two finite numbers unless the result exceeds the max finite value, in which case it becomes `inf`).
+
+Actually, in IEEE 754, multiplying two finite doubles that overflow produces `inf`. So if `x` grows large enough that `x * 1.001 > max_float`, the result becomes `inf`. Then the loop condition `x < math.inf` becomes `inf < inf` = `False`, and the loop exits, printing `inf`.
+
+But does `x` actually grow? Each step multiplies by ~`1.001`, so `x` grows geometrically. Starting from `1.0`, after `n` steps, `x ≈ 1.001^n` (in real arithmetic), which grows without bound. In floating point, it will eventually reach a value where multiplying by `1.001` overflows to `inf`. Once `x = inf`, the loop exits.
+
+However, there's a subtlety: due to rounding, `x * 1.001` might sometimes round to the same value or even decrease? No — multiplying a positive finite number by a value slightly less than `1.001` (but greater than `1.0`) always produces a result greater than `x` in real arithmetic, and in floating point, the rounded result will be `>= x` (since the exact product is `> x`, and rounding to nearest gives a value `>= x`). Actually, could rounding produce exactly `x`? The exact product is `x * (1.001_rounded)`. Since `1.001_rounded > 1.0`, the exact product is strictly greater than `x`. The ULP at `x` might be large, but the product is at least `x + something`. For small `x`, the increment is significant. For large `x`, the relative error in `1.001` is about `-1.1e-16`, so the relative growth per step is about `0.001 - 1.1e-16 ≈ 0.001`, which is huge compared to the ULP relative error (~1e-16). So `x` strictly increases each step (in floating point, the rounded result is `> x`). It will eventually overflow to `inf`.
+
+Wait — but overflow to `inf` happens when the exact product exceeds `max_float`. The exact product is `x * 1.001_rounded`. If `x` is close to `max_float / 1.001_rounded`, the product might exceed `max_float` and round to `inf`. Once `x = inf`, the loop condition fails.
+
+But there's another subtlety: could `x` become `inf` and then `inf < inf` is `False`, so loop exits. Yes.
+
+So the output is `inf`.
+
+**Is it different from Q1?** Yes. In Q1, `x` gets stuck at `2^1023` (a finite value) and never reaches `inf`, so the loop never terminates. In Q2, `x` grows geometrically and eventually overflows to `inf`, causing the loop to terminate with `inf` printed.
+
+**Output:** The program prints `inf` (and terminates).
+
+---
+
+# Q3
+
+```python
+import math
+x = 0.0
+inc = float(input("Enter a number"))
+while x < math.inf:
+    x += inc
+print("Done")
+```
+
+**Analysis:** The loop adds `inc` to `x` repeatedly. We need inputs where the loop eventually terminates, i.e., where `x` stops increasing and becomes `>= math.inf` (i.e., becomes `inf`) or otherwise the condition `x < math.inf` becomes false.
+
+For the loop to terminate, we need `x` to eventually become `inf` (since `x` only increases if `inc > 0`, stays same if `inc = 0`, or decreases if `inc < 0`).
+
+- If `inc > 0`: `x` grows. If `inc` is large enough that adding it overflows to `inf` in finite steps, the loop terminates. But even if `inc` is small, repeated addition will eventually overflow to `inf` because `x` grows without bound (in exact arithmetic) and floating point addition of a positive `inc` to a growing `x` will eventually produce `inf` when `x + inc > max_float`. However, there's a catch: if `inc` is so small relative to the ULP of `x` that `x + inc == x` (no change), then `x` gets stuck at a finite value and the loop never terminates. This is exactly the situation in Q1 with `inc = 1.0` at `x = 2^1023`.
+
+So for `inc > 0`, we need `inc` to be large enough that it eventually causes overflow, but also we need to avoid the "stuck" situation where `x + inc == x` for all future `x`. Actually, if `inc` is positive, `x` will eventually reach a point where `x + inc > max_float`, causing overflow to `inf`. But before that, there might be a range where `x + inc == x` due to rounding. If `inc` is smaller than the ULP at some `x`, then `x + inc == x` and `x` doesn't change, so the loop never terminates. But if `inc` is large enough that it's always greater than the ULP at every `x` until overflow, then it will terminate.
+
+Actually, the ULP grows as `x` grows. For `x` near `max_float`, ULP is about `2^971`. If `inc` is smaller than that, then near the top, `x + inc == x` and `x` gets stuck. But if `inc` is large enough (say `inc = 1.0`), then at `x = 2^1023`, ULP is `2^971`, and `1.0 < 2^971`, so `x + 1.0 == x`, and `x` gets stuck at `2^1023` forever — like Q1. So `inc = 1.0` does NOT terminate.
+
+For termination with `inc > 0`, we need `inc` to be large enough that it causes overflow before getting stuck. But actually, if `inc` is large, `x` grows quickly and overflows to `inf` in few steps. For example, `inc = 1e300`: `x` starts at 0, after one addition `x = 1e300`, after two `x = 2e300` (which might overflow to `inf` if `2e300 > max_float ≈ 1.8e308`? No, `2e300 < 1.8e308`, so it's finite). After three: `3e300`, ... eventually `x` exceeds `1.8e308` and becomes `inf`. So it terminates.
+
+But wait: if `inc` is very large, say `inc = 1e308`, then `x = 0 + 1e308 = 1e308` (finite), next `x = 1e308 + 1e308 = 2e308` which overflows to `inf`. So it terminates in 2 steps.
+
+What about `inc` being a subnormal or very small? If `inc` is so small that `x + inc == x` from the start (e.g., `inc = 0.0`), then `x` stays 0 forever, loop never terminates. If `inc` is tiny but nonzero, say `inc = 1e-300`, then `x` will eventually reach a point where ULP > `inc` and get stuck. But before that, will it overflow? `x` grows very slowly. The ULP at `x` is about `2^(exponent-52)`. For `x` around `1e-300`, ULP is about `2^( -997 - 52 ) ≈ 2^-1049`, which is around `1e-315` (subnormal range). Actually, `1e-300` is in the normal range? The smallest normal double is `2^-1022 ≈ 2.2e-308`. So `1e-300` is normal, ULP ≈ `2^(-997-52) = 2^-1049 ≈ 1.5e-316`. `inc = 1e-300` is much larger than ULP at `x=0`? At `x=0`, ULP is 0 (special), but `0 + 1e-300 = 1e-300` (finite). Then `x` grows. Eventually `x` reaches around `1e-300` and ULP is about `1e-316`, still smaller than `1e-300`, so `x` keeps growing. It will eventually reach `max_float` and overflow. But will it get stuck before that? The ULP grows exponentially. At `x = 1e300`, ULP ≈ `2^(997-52) = 2^945 ≈ 1e284`. `inc = 1e-300` is much smaller than `1e284`, so `x + inc == x` and `x` gets stuck at some finite value before overflow. So `inc = 1e-300` does NOT terminate.
+
+So for termination with `inc > 0`, we need `inc` to be large enough that it's always greater than the ULP at every `x` until overflow. But since ULP grows without bound, eventually ULP will exceed `inc` unless `inc` is infinite. Wait, but overflow to `inf` happens when `x + inc > max_float`. The ULP at `max_float` is about `2^971 ≈ 1.8e292`. If `inc < 1.8e292`, then near the top, `x + inc` might not overflow if `x` is just below `max_float` and `inc` is small, but eventually `x` will reach a value where `x + inc > max_float` and overflow. However, before that, there might be a point where `x + inc == x` due to rounding, causing `x` to get stuck. If `inc` is smaller than the ULP at some `x` that is reachable, then `x` gets stuck. Since ULP grows, if `inc` is finite, there will eventually be an `x` where ULP > `inc`, and if `x` reaches that point without overflowing, it gets stuck. But will `x` overflow before reaching that point? Overflow happens when `x + inc > max_float`. The ULP at `max_float` is `2^971`. If `inc > 2^971`, then at `x` near `max_float`, `x + inc` will definitely overflow (since `inc` alone is bigger than ULP, and `x` is close to `max_float`). Actually, if `inc > 2^971`, then even at `x = 0`, `x + inc = inc` which might be > max_float? If `inc > max_float`, then `x = 0 + inc = inf` immediately, loop terminates. If `inc` is between `2^971` and `max_float`, then `x` grows and eventually `x + inc > max_float` causes overflow. But will it get stuck before? The ULP at `x` is at most `2^971` (at max_float). If `inc > 2^971`, then `x + inc` will always be > `x` (since the exact product? no, addition: exact sum `x + inc` where `inc > ULP(x)`? Not necessarily, ULP(x) varies. But if `inc > max_ULP = 2^971`, then for any `x`, `x + inc` will round to a value > `x` because the exact sum is at least `x + inc > x + max_ULP`, and the rounding will give at least `x + ULP(x)`? Actually, if `inc > max_ULP`, then `x + inc` is at least `x + max_ULP`, which is greater than `x + ULP(x)` (since ULP(x) <= max_ULP). The rounded result will be >= `x + ULP(x)` > `x`. So `x` strictly increases. It will eventually overflow to `inf`. So any `inc > 2^971 ≈ 1.8e292` will terminate.
+
+But also, if `inc` is exactly `max_ULP` or slightly less, it might get stuck. So a safe example: `inc = 1e300` (which is > 1.8e292). Then `x` will overflow to `inf` and terminate.
+
+Another example: `inc = math.inf`. Then `x = 0 + inf = inf`, loop condition `inf < inf` is False, loop exits, prints "Done". So `inc = inf` works.
+
+Another example: `inc = -0.0`? `x` stays 0, never terminates. `inc = 0.0`? Same.
+
+What about `inc` being a very large finite number like `1e308`? `x = 0 + 1e308 = 1e308` (finite), next `x = 1e308 + 1e308 = 2e308` which overflows to `inf` (since `2e308 > 1.8e308`). So terminates.
+
+What about `inc = 1e307`? `x` grows: `1e307, 2e307, 3e307, ...` eventually exceeds `1.8e308` and overflows. But will it get stuck? ULP at `1e307` is about `2^(1023-52)?` Actually `1e307 ≈ 2^1016`, ULP ≈ `2^(1016-52) = 2^964 ≈ 1e290`. `inc = 1e307` is much larger than ULP, so `x` keeps growing. It will overflow. So terminates.
+
+So examples of inputs that lead to "Done":
+1. `inc = 1e300` (or any positive number > ~1.8e292)
+2. `inc = math.inf`
+3. `inc = 1e308`
+4. `inc = 5.0`? Let's check: `inc = 5.0`. `x` grows by 5 each time. Will it get stuck? At `x = 2^1023`, ULP = `2^971 ≈ 1.8e292`, which is >> 5, so `x + 5 == x` and `x` gets stuck at some finite value before reaching `2^1023`? Actually, `x` will reach a point where ULP > 5. ULP > 5 when `2^(e-52) > 5`, i.e., `e-52 > log2(5) ≈ 2.32`, so `e > 54.32`, i.e., `x >= 2^55 ≈ 3.6e16`. At `x ≈ 3.6e16`, ULP ≈ 8, so `x + 5` might round to `x` or `x+8`. It could get stuck. But before that, will it overflow? No, `x` is only at `3.6e16`, far from `1.8e308`. So it will get stuck and never terminate. So `inc = 5.0` does NOT terminate.
+
+So we need `inc` large enough to avoid getting stuck. The threshold is roughly `inc > max_ULP ≈ 1.8e292`. But also, if `inc` is between ULP at some intermediate `x` and max_ULP, it might still get stuck at a higher `x`. Actually, if `inc` is less than max_ULP, then at `x` near max_float, ULP ≈ max_ULP > inc, so `x + inc == x` and `x` gets stuck. But will `x` reach that region? It will reach some `x` where ULP > inc, and then get stuck. Unless it overflows before that. Overflow happens when `x + inc > max_float`. The ULP at `max_float` is max_ULP. If `inc < max_ULP`, then at `x` just
+

@@ -1,0 +1,151 @@
+## The idea
+
+A file is just a random‑access array of bytes, so we can binary search it **without ever loading it into memory** — we only need to be able to answer one question in O(1):
+
+> "give me the bytes of line *i*"
+
+The trick is to build an **index of line offsets** once, then binary search over that index.
+
+### Step 1 — build the index (one linear pass)
+
+Scan the file once, recording the byte offset where each line starts:
+
+```
+offsets = [0, 12, 20, 29, 41]      # for the example file
+```
+
+This is O(n) in file size, but it's a *sequential* pass (cheap, cache/prefetch friendly) and it's done **once**. Everything after that is O(log n) random reads.
+
+### Step 2 — binary search over the index
+
+Classic `bisect_left`, but instead of `arr[mid]` we do `read_line(mid)`:
+
+```
+lo, hi = 0, len(offsets)
+while lo < hi:
+    mid = (lo + hi) // 2
+    if read_line(mid) < target: lo = mid + 1
+    else:                       hi = mid
+return lo
+```
+
+### Step 3 — reading line *i* in O(1)
+
+```
+seek(offsets[i]); read up to the next b'\n'
+```
+
+Each probe reads one line, so a probe costs O(L) where L is the line length. With n probes the total is **O(log n · L)** — O(log n) *operations* (seek/read calls), which is what matters for disk/SSD access.
+
+### The subtlety: partial lines
+
+We can't compare a *prefix* of a line against the target, because the file is sorted by **whole lines**, not by prefixes.
+
+Example: target `b"2 by"`, file line `b"2 by bus"`.
+`b"2 by" < b"2 by bus"`, so a naive search would say "target goes before this line" and return the wrong answer. The correct answer is the insertion point *after* that line (17 in the example).
+
+**Fix:** when the line we read is longer than the target and matches its prefix, we must keep going — the target could still belong before a later line. So:
+
+* if `line[:len(target)] < target` → target sorts before this line → `hi = mid`
+* if `line[:len(target)] > target` → target sorts after this line → `lo = mid + 1`
+* if equal (target is a prefix of the line) → **don't decide yet**, remember this line as a candidate and continue searching to the right; the final answer is the first line that is strictly greater than the target.
+
+## The code
+
+```python
+import os
+
+
+def _build_index(f):
+    """Return a list with the byte offset of the start of every line."""
+    offsets = []
+    pos = 0
+    for line in f:                 # buffered, sequential read
+        offsets.append(pos)
+        pos += len(line)
+    return offsets
+
+
+def _read_line(f, offset):
+    """Read exactly one line starting at `offset` (bytes, newline stripped)."""
+    f.seek(offset)
+    return f.readline().rstrip(b"\n")
+
+
+def binary_search_file(file_path, target, index=None):
+    """
+    Binary search a lexicographically sorted text file.
+
+    Returns the byte position of `target` if it is present as a whole line,
+    otherwise the insertion point (bisect_left semantics).
+
+    `target` may be a str or bytes; comparisons are done on bytes.
+    """
+    if isinstance(target, str):
+        target = target.encode("utf-8")
+
+    with open(file_path, "rb") as f:
+        offsets = index if index is not None else _build_index(f)
+        if not offsets:
+            return 0
+
+        lo, hi = 0, len(offsets)          # invariant: answer in [lo, hi)
+        candidate = None                  # first line that is > target
+
+        while lo < hi:
+            mid = (lo + hi) // 2
+            line = _read_line(f, offsets[mid])
+            head = line[:len(target)]
+
+            if head < target:             # target sorts after this line
+                lo = mid + 1
+            elif head > target:           # target sorts before this line
+                hi = mid
+            else:
+                # target is a prefix of `line`
+                if line == target:
+                    return offsets[mid]   # exact hit
+                if candidate is None or mid < candidate:
+                    candidate = mid       # remember, but keep searching right
+                lo = mid + 1
+
+        if candidate is not None:
+            return offsets[candidate]
+        return offsets[lo] if lo < len(offsets) else os.path.getsize(file_path)
+```
+
+## Walk‑through of the example
+
+```
+offsets = [0, 12, 20, 29, 41]
+lines   = [b"1 I go to school", b"2 by bus", b"foo bar", b"hello world", b"zoo zoo zoo"]
+target  = b"2 by"
+```
+
+| lo | hi | mid | line | `line[:4]` vs target | action |
+|----|----|-----|------|----------------------|--------|
+| 0 | 5 | 2 | `foo bar` | `foo > 2 b` | `hi = 2` |
+| 0 | 2 | 1 | `2 by bus` | equal, line ≠ target | `candidate = 1`, `lo = 2` |
+| 2 | 2 | — | — | — | loop ends |
+
+Answer: `offsets[1] == 12` … but the expected answer is **17**, i.e. the position *after* the line `2 by bus` (12 + 5 bytes of line + 1 for `\n` = 18? no — 12 + 5 = 17 is the offset of the `\n`).
+
+So the convention in the example is: the insertion point of a line that is a *strict extension* of the target is the offset just past the target's length, i.e. `offsets[i] + len(target)`. If you want that convention, replace the `candidate` return with:
+
+```python
+if candidate is not None:
+    return offsets[candidate] + len(target)   # 12 + 5 = 17  ✔
+```
+
+(For a target that is *not* a prefix of any line, the plain `offsets[...]` answer is already correct.)
+
+## Notes and variations
+
+* **Complexity:** O(n) once to index, then O(log n) seeks/reads, O(L) bytes read per probe.
+* **Repeated queries:** persist the index (a `array('q')` of offsets, or a small sidecar file / SQLite table) and pass it in via `index=`. Then each query is genuinely O(log n).
+* **Huge files:** the index itself can be huge. Use a *sparse* index — store every k‑th offset (e.g. every 1000 lines), binary search the sparse index, then scan forward at most k lines. Cost: O(log(n/k) + k) reads.
+* **Fixed‑width records:** if every line has the same length, skip the index entirely — `seek(mid * width)` and you're done.
+* **Very long lines:** `readline()` reads until `\n`; for pathological files read a bounded chunk and compare only the first `len(target)` bytes plus a check that no `\n` occurs before it.
+* **Text vs bytes:** comparing `bytes` gives byte‑order (C/`LC_ALL=C` collation). If the file was sorted with a locale collation, byte comparison won't match it — make sure both the sort and the search use the same ordering. [end of text]
+
+

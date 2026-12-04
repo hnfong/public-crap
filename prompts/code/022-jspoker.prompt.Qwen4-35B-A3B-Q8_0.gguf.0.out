@@ -1,0 +1,89 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>JS Poker</title><style>
+*{box-sizing:border-box}body{background:#0a5c36;color:#eee;font:14px system-ui,sans-serif;margin:0;padding:12px}
+h1{font-size:18px;margin:0 0 8px}#t{max-width:760px;margin:0 auto}
+.hand{margin:6px 0}.card{display:inline-block;width:46px;height:64px;background:#fff;color:#000;border-radius:5px;margin:2px;text-align:center;font:bold 17px Georgia,serif;padding-top:6px;box-shadow:0 1px 3px #0006}
+.card.red{color:#c00}.card.sm{width:34px;height:48px;font-size:14px;padding-top:4px}.card.back{background:repeating-linear-gradient(45deg,#12397a,#12397a 6px,#1b4fa0 6px,#1b4fa0 12px)}
+#pot{font-size:16px;margin:8px 0;background:#084a2c;padding:6px;border-radius:6px}
+#msg{min-height:20px;margin:6px 0;color:#ffd}
+#log{height:110px;overflow:auto;background:#063d24;padding:6px;border-radius:6px;font-size:12px;margin-top:8px}
+button{background:#ffd54a;border:0;border-radius:5px;padding:8px 12px;margin:3px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}#ctls{margin-top:8px}
+#amt{width:80px;padding:7px;border-radius:5px;border:0}
+.seat{border:1px solid #ffffff22;border-radius:8px;padding:6px;margin:4px 0}
+.seat.act{border-color:#ffd54a;background:#0d6b40}
+.seat .nm{font-weight:bold}.seat .st{color:#cfc;font-size:12px}
+</style></head><body><div id="t">
+<h1>Single Player Texas Hold'em</h1>
+<div id="info"></div><div id="board" class="hand"></div><div id="pot"></div><div id="msg"></div>
+<div id="seats"></div><div id="hole" class="hand"></div>
+<div id="ctls"><button id="bF">Fold</button><button id="bC">Check</button><button id="bR">Raise</button><input id="amt" type="number" min="0" step="10"><button id="bN">New Hand</button></div>
+<div id="log"></div></div><script>
+const R='23456789TJQKA',S=['s','h','d','c'],SC={s:'♠',h:'♥',d:'♦',c:'♣'},NM=['You','Ann','Bob','Cal','Dee'];
+let P=[],B=[],D=0,SZ=20,SB=10,BB=20,ov=0,act=0,cur=0,to=0,lg=0,hand=0,over=1,aiT=0;
+const $=i=>document.getElementById(i);
+const log=s=>{$('log').innerHTML+='<div>'+s+'</div>';$('log').scrollTop=1e6};
+const mk=(n,st)=>({n,st,ch:0,all:0,f:0,a:0});
+function sh(a){for(let i=a.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function d5(c){let r=c.map(x=>R.indexOf(x[0])+2).sort((a,b)=>b-a),f={};c.forEach(x=>f[x[1]]=(f[x[1]]||0)+1);
+let fl=Object.keys(f).length==1,su=0,mx=0;for(let k in f)if(f[k]>mx)mx=f[k];
+let st=r[0],run=0;for(let i=0;i<4;i++){if(r[i]==r[i+1]-1)run++;else{if(r[i]!=r[i+1])break}}run=run==4;
+let q=0;if(run&&fl){q=8;if(st==14)q=9}
+else if(mx==4)q=7;else if(mx==3&&Object.keys(f).length>1)q=6;else if(fl)q=5;
+else{let g=r.filter((v,i)=>r.slice(0,i).indexOf(v)<0);if(g.length>1){q=4;su=g[0]}else q=1}
+let t=q==8?[st]:q==7?r.filter(v=>f[R[v-2]]==4):q==6?r.filter(v=>f[R[v-2]]==3||f[R[v-2]]==2):q==5?[st]:q==4?[su]:r;
+return{q,t}}
+function best(cs){let r=[0,0,0,0,0,0],n=cs.length;
+for(let m=1;m<(1<<n);m++){let c=[];for(let i=0;i<n;i++)if(m>>i&1)c.push(cs[i]);if(c.length<5)continue;
+let h=d5(c),v=h.q;for(let i=0;i<5;i++)v=v*15+(h.t[i]||0);if(v>r[0])r=[v,h]}return r}
+function nm(h){let q=h.q,t=h.t;return['High Card','Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush'][q-1]}
+function cH(c){return c.map(x=>'<div class="card'+(x[1]=='h'||x[1]=='d'?' red':'')+'">'+x[0]=='T'?'10':x[0]+SC[x[1]]+'</div>').join('')}
+function cS(c){return c.map(x=>'<div class="card sm'+(x[1]=='h'||x[1]=='d'?' red':'')+'">'+(x[0]=='T'?'10':x[0])+SC[x[1]]+'</div>').join('')}
+function pay(p,a){a=Math.min(a,p.st);p.st-=a;p.all+=a;return a}
+function rnd(){let p=P[cur];if(p.f||p.st==0){nx();return}
+let c=cur>0?BB-p.ch:0,a=Math.min(p.st,c);
+if(a<=0){if(c==0){chk(p);return}fold(p);return}
+let r=Math.random(),to=c-a;
+if(c==0){if(r<.55&&to>0){p.ch+=to;p.st-=to;log(NM[cur]+' checks')}else{bet(p,to);log(NM[cur]+' bets '+to)}}
+else if(r<.35&&to>0){p.ch+=to;p.st-=to;log(NM[cur]+' calls '+c)}
+else if(r>.8&&to>0){let rs=Math.min(to,BB*(2+(Math.random()*3|0)));p.ch+=rs;p.st-=rs;cur=0;lg=cur>0?BB-p.ch:0;log(NM[cur]+' raises to '+p.ch);act=1}else log(NM[cur]+' checks')
+nx()}
+function chk(p){log(NM[cur]+' checks');nx()}
+function bet(p,a){p.ch+=a;p.st-=a;lg=cur>0?BB-p.ch:0;cur=0;act=1;log(NM[cur]+' bets '+a)}
+function fold(p){p.f=1;log(NM[cur]+' folds');nx()}
+function nx(){let al=P.filter(p=>!p.f&&p.st>0);if(al.length<2){endH();return}
+let nd=0;for(let i=0;i<P.length;i++)if(!P[i].f&&P[i].st>0)nd++;
+if(nd==1||cur==D){endH();return}
+let g=0;while(P[cur].f||P[cur].st==0){cur=(cur+1)%P.length;if(++g>P.length)break}
+if(cur==D||P[cur].ch==P[D].ch&&P[cur].st==P[D].st){endH();return}
+act=1;draw();if(cur>0)aiT=setTimeout(rnd,700)}
+function endH(){clearTimeout(aiT);ov=1;
+let al=P.filter(p=>!p.f);if(al.length==1){al[0].ch+=P.reduce((s,p)=>s+p.all,0);log(NM[al[0].n]+' wins uncontested');draw();return}
+while(B.length<5)B.push(deck.pop());
+let res=P.filter(p=>!p.f).map(p=>({p,h:best(p.h.concat(B))}));
+let mx=Math.max(...res.map(r=>r.h[0])),wn=res.filter(r=>r.h[0]==mx);
+let sh2=Math.ceil(mx/P.length);wn.forEach(w=>{w.p.ch+=sh2});
+log('Board: '+B.join(' '));res.forEach(r=>log(NM[r.p.n]+': '+nm(r.h[1])+(wn.includes(r)?' WINS':'')));
+draw();$('msg').textContent=wn.map(w=>NM[w.p.n]+' wins '+nm(w.h[1])).join(', ')}
+function draw(){$('info').textContent='Blinds '+SB+'/'+BB+' | Hand '+(hand+1)+' | Deck: '+deck.length;
+$('board').innerHTML=B.length?cH(B):'';$('pot').textContent='Pot: '+P.reduce((s,p)=>s+p.all,0)+' | Your chips: '+P[0].ch;
+$('seats').innerHTML=P.map((p,i)=>i==0?'':'<div class="seat'+(i==cur&&!p.f?' act':'')+'"><span class="nm">'+NM[i]+'</span> <span class="st">'+(p.f?'FOLD':p.st==0?'ALL-IN':'chips:'+p.ch+' bet:'+p.ch)+'</span></div>').join('');
+$('hole').innerHTML=cH(P[0].h);
+$('bF').disabled=ov||cur!=0;$('bC').disabled=ov||cur!=0;$('bR').disabled=ov||cur!=0;$('bN').disabled=!ov;
+$('amt').value=P[0].st>0?Math.min(P[0].st,BB):0}
+let deck=[];
+function newH(){clearTimeout(aiT);ov=0;hand++;B=[];deck=sh(R.split('').flatMap(r=>S.map(s=>r+s)));
+if(hand==1)P=NM.map((n,i)=>mk(i,1000));
+P.forEach(p=>{p.h=[deck.pop(),deck.pop()];p.f=p.st==0;p.ch=0;p.all=0});
+D=(D+1)%P.length;let sb=P[D],bb=P[(D+1)%P.length];
+pay(sb,SB);pay(bb,BB);cur=(D+2)%P.length;lg=BB;act=1;
+log('--- Hand '+(hand)+' --- Dealer: '+NM[D]);draw();if(cur>0)aiT=setTimeout(rnd,900)}
+function pAct(a){if(ov||cur!=0)return;let p=P[0];
+if(a=='f')fold(p);
+else if(a=='c'){if(cur>0&&lg>0)pay(p,lg);else log('You check');nx()}
+else{let t=Math.min(+$('amt').value||0,p.st),c=cur>0?lg:0;if(t<=c){if(c>0)pay(p,c);else log('You check');nx()}
+else{let rs=Math.min(t,p.st);p.ch+=rs;p.st-=rs;lg=cur>0?BB-p.ch:0;cur=0;act=1;log('You raise to '+p.ch);nx()}}}
+$('bF').onclick=()=>pAct('f');$('bC').onclick=()=>pAct('c');$('bR').onclick=()=>pAct('r');$('bN').onclick=newH;
+newH();
+</script></body></html> [end of text]
+
+

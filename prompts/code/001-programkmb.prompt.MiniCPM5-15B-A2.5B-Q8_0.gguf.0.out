@@ -1,0 +1,101 @@
+```java
+import java.io.*;
+import java.util.*;
+import java.util.regex.*;
+
+public class Main {
+    public static void main(String[] args) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+        String line;
+        while ((line = br.readLine()) != null) {
+            sb.append(line).append('\n');
+        }
+        String input = sb.toString();
+
+        // Pattern: number (with optional commas as thousand separators) followed by optional suffix
+        // Number can be integer or decimal
+        Pattern pattern = Pattern.compile("\\d{1,3}(?:,\\d{3})*(?:\\.\\d+)?|[\\d,]+(?:\\.\\d+)?\\s*([kKmMgG])?");
+        // Simpler: match number with optional commas and optional suffix
+        Pattern p = Pattern.compile("\\d+(?:[.,]\\d+)?(?:[,\\.]\\d{3})*(?:[eE][+-]?\\d+)?\\s*([kKmMgG])?");
+
+        // Actually let's do a robust approach: find all number+suffix tokens
+        // Number: digits with optional commas as thousand separators, optional decimal part
+        // We'll use: ([0-9]{1,3}(,[0-9]{3})*|([0-9]+))(\.[0-9]+)?  -- but simpler:
+        // Match sequences of digits possibly with commas, then optional decimal.
+        // Let's use: \d[\d,]*\.?\d* but that's messy. Better: match number tokens explicitly.
+
+        // Use a pattern that matches a number (with commas as thousand separators) optionally followed by a suffix letter
+        // Number: one or more digits, optionally containing commas as thousand separators (comma only between digit groups of 3)
+        // Then optional decimal part: \.\d+
+        // Then optional suffix: [kKmMgG]?
+        // But commas as thousand separators: e.g. "500,000" -> 500000
+        // Also numbers like "1.5G" -> 1.5 * 1024^3
+
+        // Let's define: number = (\d{1,3}(,\d{3})+|\d+)(?:\.\d+)?
+        // This matches "500,000" and "1.5" and "123" etc.
+        // But also need to handle "1,234,567.89"
+        // Pattern: (?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?
+
+        Pattern numPattern = Pattern.compile("(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?");
+        Matcher m = numPattern.matcher(input);
+
+        double totalBytes = 0.0;
+        while (m.find()) {
+            String numStr = m.group();
+            // Remove commas
+            String cleaned = numStr.replace(",", "");
+            double value = Double.parseDouble(cleaned);
+
+            // Find suffix: look at the character right after the number in the original input
+            int end = m.end();
+            char suffixChar = 0;
+            if (end < input.length()) {
+                char c = input.charAt(end);
+                if (c == 'k' || c == 'K' || c == 'm' || c == 'M' || c == 'g' || c == 'G') {
+                    suffixChar = c;
+                }
+            }
+
+            double multiplier = 1.0;
+            switch (Character.toLowerCase(suffixChar)) {
+                case 'k':
+                case 'm':
+                    // Wait: spec says k=1024, M=1024*1024, g=1024^3
+                    // But suffix 'k' or 'K' -> kilo = 1024
+                    // suffix 'm' or 'M' -> mega = 1024*1024
+                    // suffix 'g' or 'G' -> giga = 1024^3
+                    break;
+            }
+            // Actually spec: k=1024, M=1024*1024, g=1024^3
+            // So:
+            // 'k'/'K' -> 1024
+            // 'm'/'M' -> 1024*1024
+            // 'g'/'G' -> 1024*1024*1024
+            if (suffixChar == 'k' || suffixChar == 'K') {
+                multiplier = 1024.0;
+            } else if (suffixChar == 'm' || suffixChar == 'M') {
+                multiplier = 1024.0 * 1024.0;
+            } else if (suffixChar == 'g' || suffixChar == 'G') {
+                multiplier = 1024.0 * 1024.0 * 1024.0;
+            }
+
+            totalBytes += value * multiplier;
+        }
+
+        // Print total sum
+        System.out.printf("%.1f%n", totalBytes);
+
+        // Print in k, M, G to one decimal place
+        double kBytes = totalBytes / 1024.0;
+        double mBytes = totalBytes / (1024.0 * 1024.0);
+        double gBytes = totalBytes / (1024.0 * 1024.0 * 1024.0);
+
+        System.out.printf("%.1f k%n", kBytes);
+        System.out.printf("%.1f M%n", mBytes);
+        System.out.printf("%.1f G%n", gBytes);
+    }
+}
+``` [end of text]
+
+
