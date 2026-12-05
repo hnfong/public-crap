@@ -1,0 +1,64 @@
+```java
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class Main {
+
+    private static final Pattern NUMBER_PATTERN =
+            Pattern.compile("(\\d[\\d,]*(\\.\\d+)?)\\s*([kKmMgG])?");
+
+    private static final BigDecimal KILO = BigDecimal.valueOf(1024);
+    private static final BigDecimal MEGA = BigDecimal.valueOf(1024L * 1024);
+    private static final BigDecimal GIGA = BigDecimal.valueOf(1024L * 1024 * 1024);
+
+    public static void main(String[] args) {
+        StringBuilder input = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                input.append(line).append('\n');
+            }
+        } catch (IOException e) {
+            System.err.println("Error reading input: " + e.getMessage());
+            return;
+        }
+
+        BigDecimal totalBytes = BigDecimal.ZERO;
+        Matcher m = NUMBER_PATTERN.matcher(input);
+        while (m.find()) {
+            String numberStr = m.group(1).replace(",", "");
+            String suffix = m.group(3);
+            try {
+                BigDecimal value = new BigDecimal(numberStr);
+                if (suffix != null) {
+                    switch (suffix) {
+                        case "k": case "K": value = value.multiply(KILO); break;
+                        case "m": case "M": value = value.multiply(MEGA); break;
+                        case "g": case "G": value = value.multiply(GIGA); break;
+                    }
+                }
+                totalBytes = totalBytes.add(value);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        BigDecimal kb = totalBytes.divide(KILO, 1, RoundingMode.HALF_UP);
+        BigDecimal mb = totalBytes.divide(MEGA, 1, RoundingMode.HALF_UP);
+        BigDecimal gb = totalBytes.divide(GIGA, 1, RoundingMode.HALF_UP);
+
+        System.out.println(totalBytes.setScale(1, RoundingMode.HALF_UP).toPlainString());
+        System.out.println(kb.toPlainString() + " k");
+        System.out.println(mb.toPlainString() + " M");
+        System.out.println(gb.toPlainString() + " G");
+    }
+}
+``` [end of text]
+
+

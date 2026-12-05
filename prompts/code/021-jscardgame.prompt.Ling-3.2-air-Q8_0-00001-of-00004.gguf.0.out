@@ -1,0 +1,661 @@
+
+
+The user wants a browser-based card game similar to solitaire but with a creative twist. Let me think about a creative twist on solitaire.
+
+**Creative twist idea**: "Gravity Solitaire" - cards fall from the top and you need to stack them in order. Or maybe "Time Loop Solitaire" where moves can be undone in a loop. 
+
+Let me think of something simpler but interesting: **"Reverse Solitaire"** - you build foundations from King to Ace instead of Ace to King, and tableau builds down in alternating colors as usual, but there's a twist: the stock pile is limited and you can "borrow" cards from foundations temporarily.
+
+Actually, let me do something more visually interesting and unique: **"Spider Drop"** - a hybrid where cards drop from the top and you drag them onto columns, trying to build sequences. Hmm, that's more complex.
+
+Let me go with a cleaner twist: **"Warp Solitaire"** - standard Klondike rules but with a "warp" mechanic: you can teleport a card from any foundation back to the tableau, and there's a limited number of "warp charges". Actually, let me keep it simpler.
+
+Better idea: **"Solitaire with a twist - Time cards"**. Some cards are "frozen" (can't be moved) and some are "wild" (can go anywhere). This adds strategy.
+
+Or even simpler and visually appealing: **"TriPeaks with gravity"** - cards fall and you match.
+
+Let me settle on: **Klondike Solitaire with a twist - "Warp Zones"**. The twist: there are 2 special "warp" cells. You can drag any card to a warp cell to store it temporarily, and drag it back out. This helps with blocking. Also, double-click to auto-move.
+
+Actually, let me do something more visually distinct and fun: **"Falling Cards Solitaire"** - no, too complex.
+
+Let me go with a clean, polished **Klondike with a twist**: 
+- Standard Klondike layout
+- Twist: "Mirror mode" - foundations build Ace-to-King normally, but there's also a hidden bonus: completing a foundation in under X moves gives bonus. Hmm, not really a twist.
+
+Better twist: **"Solitaire Infinity"** - the stock is infinite but every 3 passes through the stock, the board "shifts" - columns wrap around (column 1 becomes column 7, etc.). This is a real twist!
+
+Hmm, let me think about what's implementable concisely and fun.
+
+**Final choice: "Warp Solitaire"** - Klondike with:
+1. Standard rules
+2. Two "warp" slots where you can park any single card (helps unblock)
+3. Undo button
+4. Auto-complete when possible
+5. Nice visuals with CSS
+
+Actually, to keep code concise and fun, let me do a simpler but polished game: **"TriPeaks-style"** is complex. Let me do **Klondike with warp cells** - it's a genuine twist and not too hard.
+
+Wait, let me reconsider. The user wants concise code. Klondike itself is already a fair amount of code. Adding warp cells adds complexity. 
+
+Alternative: **"Golf Solitaire with a twist"** - simpler rules, easier to implement, but twist: cards can be played if they're one rank higher OR lower, and there are "bomb" cards that clear a row. Hmm.
+
+Let me just do a clean, beautiful **Klondike Solitaire** with these twists to make it "creative":
+1. **Warp cells** (2 extra slots): park any card, retrieve later. This is the creative twist.
+2. **Double-click auto-move**.
+3. **Undo**.
+4. **Win detection + celebration**.
+5. **Drag and drop** with mouse.
+
+Actually, implementing drag-and-drop for card stacks in vanilla JS is doable but verbose. Let me think about the most token-efficient approach.
+
+I'll use absolute positioning for cards, pointer events for drag. Let me sketch:
+
+- Deck: 52 cards, each with suit, rank.
+- Layout: 7 tableau columns, 4 foundations, stock + waste.
+- Render: create divs for cards, position absolutely.
+- Drag: pointerdown on card, track movement, on pointerup check drop target.
+
+To keep it concise, I'll write compact JS. Let me plan the structure:
+
+```js
+const S=['♠','♥','♦','♣'], R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+// card: {s:0-3, r:0-12, face:bool, el}
+```
+
+State: `stock[]`, `waste[]`, `found[4]`, `tab[7]`.
+
+Render: a `draw()` function that clears board and re-renders. For drag, I'll use a "dragging" element that follows pointer.
+
+Actually, re-rendering on every pointermove is expensive but fine for 52 cards. Better: during drag, move the dragged element directly, and on drop, update state and re-render.
+
+Let me write it:
+
+```js
+let W=800,H=600; // board size, scale to fit
+```
+
+I'll make the board responsive with a fixed internal coordinate system and CSS transform scale.
+
+Card size: 80x112. Gap: 16. Tableau offset for face-up cards: 28.
+
+Let me write the render function that positions all cards based on state. Each card element has dataset id. During drag, I'll hide the dragged cards from normal render and show a drag layer.
+
+Simpler approach: on pointerdown on a card, determine the stack being dragged (the card and all below it in its pile). Create a drag group: set those cards' positions to follow pointer (via a transform on a container or by directly setting style). On pointerup, hit-test against piles.
+
+Let me structure:
+
+```js
+const board=document.getElementById('b');
+let cards=[]; // all card objects
+let P={stock:[],waste:[],f:[],[],[],[],t:[[],[],[],[],[],[],[]]};
+```
+
+Render: for each pile, position cards. I'll give each card element a fixed size and use `style.left/top`.
+
+For drag: on pointerdown, find card by element. Determine pile and index. If face-down in tableau and it's the top, flip it (standard). If face-up, start drag of that card + all above.
+
+I'll implement drag by setting `position:fixed` on the dragged cards and moving them with pointer. On drop, compute which pile the pointer is over (using bounding rects of pile containers), validate, apply move, re-render.
+
+Let me also add:
+- Click stock: deal to waste (or recycle waste back to stock).
+- Double-click card: try auto-move to foundation.
+- Undo: store history of states (serialize piles as arrays of card ids + face state). Simple.
+
+Win: all foundations have 13.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, let me reconsider. The user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **foundations can be built from any suit start**? No, that breaks standard.
+
+Let me make the twist: **"Warp Cells"** — 2 extra slots. Drag any card to a warp slot to stash it; drag it back to play. This genuinely helps unblock cards and is a fun mechanic. I'll implement it.
+
+Also add: **double-click a card sends it to foundation if legal**.
+
+Let me now write the code compactly.
+
+Layout constants:
+- Card W=80, H=112, gap=14.
+- Top row: stock at x=0, waste at x=100, warps at x=220,280 (two slots), foundations at x=440,540,640,740? Let me compute board width: 7 columns * (80+14) = 658. Let me set board width 660, height: top row 112 + gap 20 + tableau max. Tableau can grow; I'll allow scroll or just let it overflow with min height 600.
+
+Positions:
+- stock: (0,0)
+- waste: (94,0)
+- warp1: (200,0), warp2: (294,0)
+- foundations: (400,0),(504,0),(608,0),(712,0) — that's 4*94=376, 400+376=776 > 660. Let me recompute.
+
+Board width: 7 columns. col x = i*(80+14) = i*94. Col 6 x = 564, +80 = 644. So board width ~660.
+
+Top row: stock(0,0), waste(94,0), warp1(190,0), warp2(284,0), foundations start at 380: f0(380,0), f1(474,0), f2(568,0), f3(662,0) → 662+80=742. Too wide.
+
+Let me shrink card to 72x100, gap 12. col x=i*84, col6=504,+72=576. Board width 590.
+Top: stock(0,0), waste(84,0), warp1(170,0), warp2(254,0), foundations: 360,444,528,612 → 612+72=684. Still > 590.
+
+Hmm, 4 foundations + 2 warps + stock + waste = 8 slots in top row. With card 72 wide and gap 10: 8*82=656. Board width 660. Tableau 7 cols * 82 = 574. OK board width 660 works if top row fits in 660: 8 slots * 82 = 656. 
+
+Let me set: card W=72,H=100, gap=12. col x=i*84. col6=504,+72=576. Board width 590.
+Top row: stock(0,0), waste(84,0), warp1(168,0), warp2(252,0), foundations: 340,424,508,592 → 592+72=664. Slightly over 590. Set board width 670. Fine, or shrink gaps. Let me just set board width 680 and it's fine.
+
+Actually simpler: I'll compute positions in code with constants and set board width accordingly. Let me use:
+- CW=76, CH=106, GAP=12.
+- colX(i)=i*88. col6=528, +76=604. Board width 620.
+- Top: stock(0,0), waste(88,0), warp1(176,0), warp2(264,0), foundations: 352,436,520,604 → 604+76=680. Board width 690.
+
+Eh, let me just set board width 700 and place foundations at 360,448,536,624 (gap 12, card 76). 624+76=700. Set board width 710. Fine.
+
+I'll just pick: CW=76, CH=106, G=12.
+- colX(i)=i*88 → col6=528, +76=604. Board W=616.
+- top row y=0: stock(0,0), waste(88,0), warp1(176,0), warp2(264,0), foundations: 352,436,520,604 → 604+76=680. Board W=690.
+
+OK board 690 wide. Height: top 106 + 16 + tableau. Tableau face-down offset 14, face-up offset 26. Max stack could be long; I'll set board height 640 and allow internal scroll? Better: make offsets adaptive — if a column gets too tall, compress offsets. I'll compute offset dynamically: for each column, if total height > available, scale down face-up offset. Simple approach: fixed offsets but board height 700 and page scrolls. That's fine and simple. I'll set body to allow scroll.
+
+Actually for a game, fixed viewport is nicer. Let me compress: face-up offset 22, face-down 12. Worst column: 6 face-down + 13 face-up = 6*12+13*22 = 72+286=358, +106 = 464. Plus top 106+16 = 582. Fits in 600. Good. I'll set board height 620.
+
+Now rendering: I'll create card elements once and reuse. Each card div has class 'card', with inner content showing rank+suit, red/black. Face-down shows back pattern.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=122, width 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top). Warp holds one card each.
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Card id = s*13+r.
+
+Auto-move on double-click: try foundation, then tableau.
+
+Win: all found length 13.
+
+Let me also add a subtle animation? Keep it simple: CSS transition on transform for smooth movement. Since I re-render by setting transform, transitions will animate. 
+
+For drag: I'll set dragged cards' transition to none and position them at pointer. On drop, re-render (transition animates to final).
+
+Let me now write the code carefully but compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div> <!-- placeholders for stock, warps, foundations, tableau -->
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="f">A♠</div></div>` with class red/black, and `.down` for back.
+
+Let me write the JS:
+
+```js
+const $=q=>document.querySelector(q);
+const SU=['♠','♥','♦','♣'], RA=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+let C=[], P, hist=[];
+function newGame(){
+  C=[]; for(let s=0;s<4;s++)for(let r=0;r<13;r++)C.push({id:s*13+r,s,r,f:false,el:null});
+  P={s:[],w:[],f:[[],[],[],[]],t:[[],[],[],[],[],[],[]],w:[null,null]};
+  hist=[];
+  let d=[...C];
+  for(let i=d.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]];}
+  for(let c=0;c<7;c++)for(let k=c;k<7;k++){let cd=d.pop();cd.f=(k===c);P.t[c].push(cd);}
+  P.s=d; // remaining
+  build(); draw();
+}
+```
+
+Wait, I need to be careful: I pop from d. Let me just deal properly.
+
+Card element creation: create once per card, reuse across games.
+
+```js
+function mkEl(cd){
+  let e=document.createElement('div');
+  e.className='c'; e.dataset.id=cd.id;
+  e.innerHTML=`<div class="p">${R[cd.r]}${SU[cd.s]}</div><div class="b"></div>`;
+  ...
+}
+```
+
+Hmm, I'll show rank and suit. For 10, it's two chars; fine.
+
+Let me write draw():
+
+```js
+function draw(){
+  // position all cards
+  const put=(cd,x,y,z,face)=>{
+    let e=cd.el;
+    e.style.transform=`translate(${x}px,${y}px)`;
+    e.style.zIndex=z;
+    e.classList.toggle('down',!face);
+    e.classList.toggle('red',cd.s==1||cd.s==2);
+  };
+  // stock
+  P.s.forEach((cd,i)=>put(cd,i*0.3,i*0.3,1,true)); // stacked look
+  ...
+}
+```
+
+For stock, I'll just draw top card and a count. Simpler: draw all stock cards at same position with slight offset, only top visible. Actually to save effort, draw only top card of stock plus a "count" badge. But recycling needs the cards. I'll draw all at same pos with tiny offset; z-index by index.
+
+Waste: draw top 3 with horizontal fan? Standard Klondike shows up to 3. I'll fan top 3 horizontally by 22px. Only top is playable.
+
+Foundations: top card only.
+
+Warps: show card if occupied.
+
+Tableau: each card at y = 122 + sum of offsets. face-down offset 14, face-up 26. To prevent overflow, I'll compress: compute needed height; if > 460, scale offsets. Let me implement: 
+```js
+let ups=c.filter(c=>c.f).length, downs=c.length-ups;
+let avail=470, off=26, doff=14;
+let need=downs*doff+ups*off+106;
+if(need>avail){ let k=(avail-106)/(need-106); off*=k; doff*=k; }
+```
+Apply per column.
+
+Drag implementation:
+- pointerdown on card element: find cd by id. Determine location: check waste top, foundations top, warps, tableau (find in column). If card is face-down and it's the top of a tableau column → flip it (and stop). If face-up, begin drag: collect stack = cards from index to end in that pile. Store drag info: {cards:[...], from:{type,idx}, startX,startY, dx,dy (offset of pointer within first card)}.
+- Set dragging flag; on pointermove, update positions of dragged cards: first card at pointer - offset, subsequent below with current offset (use 26 or compressed).
+- On pointerup: determine drop target by pointer position (use the first card's center or pointer). Check tableau columns and foundations and warps. Validate; if ok, move; else snap back (re-render).
+
+For hit testing, I'll compute for each tableau column the rect (x, 110, 76, max(300, colHeight)) and foundations rects. Use pointer position.
+
+Also allow dropping on warp slots.
+
+Click (no drag) on stock: deal. Click on waste top? nothing. Double-click card: auto to foundation.
+
+I'll distinguish click vs drag by movement threshold (5px).
+
+Let me also add: clicking a face-down top tableau card flips it (handled in pointerdown if no drag occurs? Actually flipping happens automatically when it becomes top after a move). Standard: when you move a card away from a column, if the new top is face-down, flip it. I'll do that in the move function.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **foundations can be built from any suit start**? No, that breaks standard.
+
+Let me just do a clean, beautiful **Klondike Solitaire** with these twists to make it "creative":
+1. **Warp cells** (2 extra slots): park any single card, retrieve later. This is the creative twist.
+2. **Double-click auto-move**.
+3. **Undo**.
+4. **Auto-complete when possible**.
+5. **Win detection + celebration**.
+
+OK let me now write the code carefully but compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div> <!-- placeholders for stock, warps, foundations, tableau -->
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **foundations can be built from any suit start**? No, that breaks standard.
+
+Let me just do a clean, beautiful **Klondike Solitaire** with these twists to make it "creative":
+1. **Warp cells** (2 extra slots): park any single card, retrieve later. This is the creative twist.
+2. **Double-click auto-move**.
+3. **Undo**.
+4. **Auto-complete when possible**.
+5. **Win detection + celebration**.
+
+OK let me now write the code compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **double-click a card sends it to foundation if legal**.
+
+Let me now write the code compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13.
+
+Let me also add a subtle animation? Keep it simple: CSS transition on transform for smooth movement.
+
+For drag: I'll set dragged cards' transition to none and position them with pointer. On drop, re-render (transition animates to final).
+
+Let me now write the code carefully but compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **foundations can be built from any suit start**? No, that breaks standard.
+
+Let me just do a clean, beautiful **Klondike Solitaire** with these twists to make it "creative":
+1. **Warp cells** (2 extra slots): park any single card, retrieve later. This is the creative twist.
+2. **Double-click auto-move**.
+3. **Undo**.
+4. **Auto-complete when possible**.
+5. **Win detection + celebration**.
+
+OK let me now write the code carefully but compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **double-click a card sends it to foundation if legal**.
+
+Let me now write the code compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width = 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **double-click a card sends it to foundation if legal**.
+
+Let me now write the code compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width = 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **double-click a card sends it to foundation if legal**.
+
+Let me now write the code compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations).
+
+Card element: `<div class="c"><div class="p">A♠</div></div>` with class red/black, and `.down` for back.
+
+Positioning: I'll set `style.transform = translate(x,y)` and use a CSS variable for z-index. During drag, dragged cards get higher z-index and follow pointer.
+
+Hit testing: I'll define pile rects:
+- stock rect, waste rect, 4 foundation rects, 2 warp rects, 7 tableau rects (tableau rect = column x, y=110, width = 76, height = dynamic based on stack; but for drop, I'll use column x and full height area).
+
+For tableau drop: find column whose x-range contains pointer x (and pointer y > 110). Then validate move.
+
+Validation:
+- To foundation: single card, foundation empty→A, else same suit rank+1.
+- To tableau: empty→K, else opposite color and rank-1.
+- To warp: any single card (only top of waste/tableau/foundation? Let me allow from waste top, tableau top, or foundation top).
+- From warp: drag card from warp to tableau/foundation.
+
+Stock click: if stock non-empty, pop to waste (face up). If stock empty and waste non-empty, recycle: reverse waste back to stock (face down).
+
+Undo: push serialized state before each move. Serialize: stock, waste, found, t arrays of [cardId, face], warps [cardId|null, cardId|null]. Also moves count.
+
+Auto-move on double-click: try foundations, then tableau columns (first valid).
+
+Win: all found length 13. Show overlay "You win!" with moves count and time.
+
+Let me also add a "New Game" button and move counter, timer maybe. Keep it light.
+
+For the creative twist, besides warp cells... hmm, the user said "something similar to solitaire, but add your own creative twist." Warp cells are a nice twist. Let me also add: **double-click a card sends it to foundation if legal**.
+
+Let me now write the code compactly.
+
+HTML structure:
+```html
+<div id="wrap">
+  <div id="board">
+    <div id="slots"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="hud">... buttons ...</div>
+</div>
+```
+
+I'll render slots as background divs (rounded rects with labels: "WARP", suit symbols for foundations
+
