@@ -1,0 +1,58 @@
+# Analysis of the C Program
+
+This is an **obfuscated Flappy Bird clone** using the curses library. Let me break down how it works.
+
+## The Obfuscation Trick
+
+The macro `P(a,b,c)` uses token pasting (`##`) to assemble function names from three fragments:
+
+```c
+P(cb,rea,k)()   →  cbreak()
+P(n,oec,ho)()   →  noecho()
+P(flu,shi,np)() →  flushinp()
+P(c,lea,r)()    →  clear()
+P(mva,d,dstr)   →  mvaddstr()
+P(usl,eep,)     →  usleep()
+P(m,vpr,intw)   →  mvprintw()
+```
+
+The undefined identifiers `G`, `F`, `B`, `U`, `I`, `A`, `H`, `W`, `D` are **compile-time constants** that must be supplied via `-D` flags (e.g., `-DG='"O"' -DF='"\\o/"' -DB='"\\o^/"' -DI=0x1000 -DA=-0x400 -DH=8 -DW=6 -DD=30`).
+
+## Game Mechanics
+
+**Initialization:** `initscr()`, `cbreak()`, `noecho()`, `curs_set(0)` (hide cursor), and seed the bird at the horizontal center of the screen.
+
+**The bird** is drawn as a string (`F` when falling, `B` when flapping) at column `x`, row `y >> 8`. The position `y` is stored in **fixed-point arithmetic** — the high byte is the row, the low byte is sub-pixel velocity.
+
+**Physics loop:**
+```c
+y += v = getch() > 0 ? I : v + A;
+```
+Each frame, if a key was pressed, velocity `v` becomes `I` (an upward impulse — flapping); otherwise gravity `A` (negative) accumulates. The bird falls faster and faster until you tap.
+
+**The pipes** are drawn by this loop:
+```c
+for (i = LINES; i-- > 0; mvinsch(i, 0, ...))
+```
+For each row `i`, it inserts a character at column 0:
+- `' '` (blank) if the row is inside the gap — the condition `0 > (~c | i-h-H & h-i)` is a bitwise trick meaning `h ≤ i < h+H`
+- `'|'` if the row is just at the gap edge (`(i-h | h-i+H) < 0`)
+- `'='` otherwise (pipe body)
+
+The gap position `h` is randomized every `D` frames: `h = rand() % (LINES - H - 6) + 2`.
+
+**Scrolling:** `s` counts down each frame (`i = --s / -W`), and the score is `(0 < i) * i` — the number of pipes passed. `b` tracks the best score: `b = b < i ? i : b`.
+
+**Collision detection:**
+```c
+if (y >> 8 >= LINES || mvinch(i, x) != ' ' || mvinch(i, 3+x) != ' ') break;
+```
+The game ends if the bird hits the floor, or if the character at the bird's position (front or back, columns `x` and `x+3`) is not a space — i.e., it hit a pipe.
+
+**Game over:** `flash()` blinks the screen, then the whole thing restarts (the outer `for` loop re-runs since `s = x = COLS/2` resets it).
+
+## Summary
+
+It's a playable Flappy Bird: press any key to flap, navigate through scrolling pipe gaps, and it tracks your current/best score in the corner. The obfuscation comes from the token-pasting macro, fixed-point coordinates, bitwise gap checks, and the snake-like formatting. [end of text]
+
+

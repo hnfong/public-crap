@@ -1,0 +1,101 @@
+This is a deliberately obfuscated C program that implements a **falling blocks game** (similar to Tetris) using the **ncurses** library. Let me break down what it does:
+
+## Overall Structure
+
+The code uses heavy preprocessor macro abuse and formatting tricks to obscure its logic. Let's decode it:
+
+### Macros
+```c
+#define P(a,b,c) a##b##c
+```
+This concatenates three tokens into one identifier. So `P(cb, rea, k)` becomes `cbbreak`, `P(flu, shi, np)` becomes `flushinp`, etc.
+
+### Includes
+```c
+#include<curses.h>
+```
+Uses ncurses for terminal graphics.
+
+### Variables
+```c
+int c,h,v,x,y,s,i,b;
+```
+- `c` = frame counter
+- `h` = current piece height/type
+- `v` = vertical velocity
+- `x,y` = piece position
+- `s` = screen center
+- `i,b` = loop counters
+
+## Decoded Logic
+
+### Initialization
+```c
+initscr();
+cbreak();
+noecho();
+curs_set(0);
+```
+Standard ncurses setup: raw mode, no echo, hide cursor.
+
+### Main Game Loop
+```c
+for (s = x = COLS/2; P(flushinp)()) {
+    timeout(y = c = v = 0);
+    P(clear)();
+    for (P(mvaddstr)(2, 3+x, G); ; P(usleep)(U)) {
+        P(mvaddstr)(y>>8, x, "    ");
+        for (i = LINES; i-- > 0;)
+            mvinsch(i, 0, 0 > (~c | i-h-H & h-i) ? ' ' : (i-h|h-i+H) < 0 ? '|' : '=');
+        if ((i = (y += v = getch() > 0 ? I : v + A) >> 8) >= LINES ||
+            mvinch(i *= 0<i, x) != ' ' || ' ' != mvinch(i, 3+x))
+            break;
+        mvaddstr(y>>8, x, 0>v ? F : B);
+        i = --s / -W;
+        P(mvprintw)(0, COLS-9, " %u/%u ", (0<i)*i, b = b<i ? i : b);
+        refresh();
+        if (++c == D) {
+            c -= W;
+            h = rand() % (LINES-H-6) + 2;
+        }
+    }
+    flash();
+}
+```
+
+### What It Actually Does
+
+1. **Sets up a game board** with a vertical line of `|` characters and `=` characters forming walls/borders
+2. **Displays a falling piece** (represented by `F` or `B` characters) that the player controls
+3. **Handles input** via `getch()`:
+   - Positive values (`I`) move the piece
+   - `A` adds acceleration/gravity
+4. **Collision detection** using `mvinch()` to check if the piece hits walls or the bottom
+5. **Score display** at the top showing `current/max` values
+6. **Piece spawning** when the frame counter `c` reaches `D`, generating a random height `h`
+7. **`flash()`** on game over
+
+### Key Constants (from ncurses/typical values)
+- `H`, `W`, `D`, `U`, `I`, `A`, `F`, `B`, `G` are defined elsewhere (likely via `-D` compiler flags or missing `#define`s that got stripped)
+
+### The Obfuscation Techniques
+
+1. **Macro concatenation** `P(a,b,c)` → `abc` hides function names
+2. **Comments as spacing** `/*++**++*/` and `///` pad lines
+3. **Split identifiers** across lines
+4. **Misleading formatting** makes it look like a wall of symbols
+5. **Ternary operators** nested for drawing logic
+
+## Summary
+
+This is a **Tetris-like falling block game** for the terminal. The player controls a falling piece, trying to fit it into gaps. The game:
+- Draws a playfield with borders
+- Spawns random pieces
+- Moves pieces down with gravity
+- Detects collisions
+- Tracks score
+- Ends with a screen flash on game over
+
+The extreme obfuscation (macro abuse, misleading whitespace, split tokens) is purely for the "code golf" / IOCCC-style aesthetic — the actual game logic is a fairly standard ncurses falling-block game. [end of text]
+
+

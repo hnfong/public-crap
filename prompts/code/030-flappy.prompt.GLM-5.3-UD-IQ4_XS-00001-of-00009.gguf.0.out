@@ -1,0 +1,102 @@
+# Analysis
+
+This is an obfuscated C program (IOCCC-style). Let me decode it step by step.
+
+## Step 1: Decode the `P` macro
+
+```c
+#define P(a,b,c) a##b##c
+```
+
+This is token pasting — it concatenates three tokens. So all the `P(...)` calls become:
+
+- `P(cb,rea,k)` → `cbreak()`
+- `P(n,oec,ho)` → `noecho()`
+- `P(flu,shi,np)` → `flushinp()`
+- `P(c,lea,r)` → `clear()`
+- `P(mva,d,dstr)` → `mvaddstr(...)`
+- `P(usl,eep,)` → `usleep(...)`
+- `P(m,vad,dstr)` → `mvaddstr(...)`
+- `P(m,vpr,intw)` → `mvprintw(...)`
+
+## Step 2: Identify the undefined macros
+
+The program uses macros that must be defined at compile time (via `-D` flags): `G`, `U`, `I`, `A`, `H`, `F`, `B`, `W`, `D`. These are the "tuning parameters" of the game.
+
+## Step 3: Reconstruct the logic
+
+After expanding macros and reformatting:
+
+```c
+#include <curses.h>
+
+int c, h, v, x, y, s, i, b;
+
+int main() {
+    initscr();
+    cbreak();
+    noecho();
+    curs_set(0);
+    while (flushinp()) {          // loop forever (flushinp returns OK)
+        timeout(0);               // non-blocking input
+        clear();
+        y = c = v = 0;
+        x = COLS / 2;
+        s = x;
+        mvaddstr(2, 3 + x, G);    // draw the goal/target
+        while (usleep(U)) {       // delay, loop forever
+            mvaddstr(y >> 8, x, " ");   // erase old position
+            for (i = LINES; i-- > 0; )  // draw the cave walls
+                mvinsch(i, 0,
+                    (0 > (~c | i-h-H & h-i)) ? ' ' :
+                    ((i-h | h-i+H) < 0)     ? '|' : '=');
+            v = (getch() > 0) ? I : v + A;  // gravity vs. flap
+            y += v;
+            i = y >> 8;
+            if (i >= LINES) break;         // hit floor
+            i *= (0 < i);                  // clamp negatives to 0
+            if (mvinch(i, x) != ' ') break;        // hit wall
+            if (mvinch(i, 3 + x) != ' ') break;    // hit wall
+            mvaddstr(y >> 8, x, (v > 0) ? F : B);  // draw bird
+            i = --s / -W;                  // score
+            mvprintw(0, COLS - 9, " %u/%u ", (0 < i) * i, b = (b < i) ? i : b);
+            refresh();
+            if (++c == D) { c -= W; h = rand() % (LINES - H - 6) + 2; }
+        }
+        flash();   // crash flash
+    }
+}
+```
+
+## Step 4: What it is
+
+**This is a Flappy Bird clone** using ncurses:
+
+- The bird is at fixed column `x = COLS/2`; its vertical position is `y >> 8` (fixed-point arithmetic — `y` is position × 256, `v` is velocity).
+- **Gravity**: each frame `v += A` (acceleration).
+- **Flap**: pressing a key sets `v = I` (an upward impulse).
+- **Walls**: the cave walls are drawn procedurally from `c` (horizontal scroll offset) and `h` (gap position). The expressions `~c | i-h-H & h-i` and `i-h | h-i+H` compute, for each row `i`, whether it's inside the gap (`' '`), a wall (`'|'`), or the ceiling/floor (`'='`). The gap is `H` rows tall, positioned at `h`, and its pattern shifts as `c` increments — creating scrolling obstacles.
+- **Collision**: `mvinch()` reads the screen; if the bird's cell isn't a space, it crashed.
+- **Score**: `s` counts frames; score is `s / W`; `b` tracks the best score, displayed top-right as `score/best`.
+- **`flash()`** signals a crash, then the game restarts.
+
+## The compile-time constants
+
+You'd compile it something like:
+
+```
+cc game.c -lcurses -DG='"|"' -DU=30000 -DI=-512 -DA=32 -DH=8 -DF='"/"' -DB='"\\"' -DW=100 -DD=200
+```
+
+- `G` — the goal marker string
+- `U` — frame delay in microseconds
+- `I` — flap impulse (negative = up)
+- `A` — gravity per frame
+- `H` — gap height
+- `F`, `B` — bird sprite when falling/rising
+- `W` — frames per score point
+- `D` — frames until the gap moves to a new random height
+
+**Summary: An obfuscated, terminal-based Flappy Bird written against ncurses, with all game parameters supplied via preprocessor definitions.** [end of text]
+
+

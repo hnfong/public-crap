@@ -1,0 +1,31 @@
+The program is a tiny, obfuscated “falling-blocks” game that runs in a terminal with the curses library.
+
+1. The macro  
+   `#define P(a,b,c) a##b##c`  
+   concatenates its three arguments, so every occurrence of `P(foo,bar,baz)` is replaced by `foobarbaz`.  
+   All the apparently miss-spelled identifiers (`P(cb,rea,k)`, `P(n,oec,ho)`, `P(flu,shi,np)`, …) are therefore just the ordinary curses names `cbreak`, `noecho`, `flushinp`, `clear`, `mvdelstr`, `mvinch`, `mvaddstr`, `mvprintw`.
+
+2. After the usual curses initialisation (`initscr`, `cbreak`, `noecho`, `curs_set(0)`), the code enters an infinite loop that redraws the screen every tick.
+
+3. The variable `y` (kept in fixed-point form: `y` holds 256 × the real row) is the vertical position of the falling “block”.  
+   `v` is its velocity (positive = downward).  
+   `x` is the horizontal column where the block falls.  
+   `h` is the height of the gap that the player must steer through.  
+   `H` is the constant height of that gap (3 lines).  
+   `s` is a counter used to place a new gap every `W` ticks (`W` is 20).  
+   `b` remembers the best (deepest) row the player has reached.
+
+4. Every iteration:
+   - `getch()` is called with `timeout(0)`, so it returns immediately.  
+     If a key is pressed, `v` is set to `I` (-3·256) – the block jumps up; otherwise gravity increases `v` by `A` (8·256).  
+   - The new row `i = y>>8` is computed.  
+   - If the block hits the top or bottom wall, or lands on a ‘|’ or ‘=’ character, the game ends.  
+   - Otherwise the old block position is erased, the new one is drawn (character `F` “]” when going up, `B` “[” when falling), the score line is updated, and the screen is refreshed.
+
+5. Every `W` (20) ticks a new random gap is chosen (`h = rand() % (LINES-H-6) + 2`).
+
+6. When the loop exits the screen is flashed and the program ends.
+
+Hence the source is simply a compact, macro-obfuscated implementation of a one-dimensional “helicopter / flappy-bird” style game that runs inside any curses-capable terminal. [end of text]
+
+
