@@ -1,0 +1,108 @@
+## What this program does
+
+It's a **terminal "snake" game** written in `curses` (the classic `curses`-based Snake, similar to the one in the `curses` man page / early Unix demos).
+
+- The snake is a single character stored in a byte; the low 8 bits are the **head**, the high 8 bits are the **tail** (that's why the code masks with `>>8` and `& 0xff`).
+- It moves on a grid of `COLS × LINES`, with a wall of `|` on the left/right and `=` on the top/bottom.
+- The snake eats food (`c`), grows by one cell, and when it has eaten `D` food it wraps around the screen (`c -= W`) and picks a new random position for the food.
+- The snake dies when it runs into a wall or into itself; on death the whole screen is cleared and the game restarts.
+- `flash()` at the end is the classic "flash the screen" death message.
+
+## How the code works
+
+The whole program is written in a style where **whitespace is deliberately removed and tokens are glued together**, relying on the `##` token-pasting operator to reassemble identifiers. This is a stylistic puzzle (similar to the "no whitespace" C code style), not a functional difference — the compiler's lexer inserts whitespace for us.
+
+Let me decode the key parts:
+
+```c
+#define P(a,b,c) a##b##c
+```
+
+`P(cb,rea,k)` expands to `cb##rea##k` → `cbreak`. So `P(cb,rea,k)()` is `cbreak()`.
+
+```c
+P(n,oec,ho)()   →   noec##ho   →   noecho()
+```
+
+```c
+P(flu,shi,np)() → flus##hi##np → flushinp()
+```
+
+```c
+P(c,lea,r)()    → clea##r     → clear()
+```
+
+```c
+P(mva,d,dstr)(2,3+x,G) → mvaddstr(2, 3+x, "    ")
+```
+
+This draws a 4-space gap at row 2, column `3+x` — this is the **food** marker (a blank space in the middle of the wall of characters).
+
+```c
+P(usl,eep)()    → usle##ep    → usleep(10000)
+```
+
+```c
+P(m,vad,dstr)(y>>8, x, "    ") → mvaddstr(y>>8, x, "    ")
+```
+
+This draws the **tail** at the position given by the high byte of the snake byte.
+
+```c
+for(i=LINES; i-->0; mvinsch(i,0,0>(~c|i-h-H & h-i)?' ':(i-h|h-i+H)<0?'|':'='));
+```
+
+This loop redraws the border:
+- `0>(~c|i-h-H & h-i)` — if the cell is outside the left/right walls → `' '` (space)
+- `(i-h|h-i+H)<0` — if the cell is outside the top/bottom walls → `'|'`
+- otherwise → `'='`
+
+```c
+if((i=(y+=v=getch()>0?I:v+A)>>8)>=LINES||mvinch(i*=0<i,x)!=' '||' '!=mvinch(i,3+x))break;
+```
+
+This is the **death check**:
+- `y+=v=getch()>0?I:v+A` — reads a key; if the key is positive (up/down), `v=I` (up), else `v=A` (down). Then `y` is shifted up by 8 bits (`y>>8`) to get the row.
+- `i*=0<i` — if `i` (the row) is 0, it becomes 1 (so we don't check row 0, which is the top wall).
+- `mvinch(i,x)!=' '` — if the head is not on a space (i.e., it hit a wall or itself) → break (die).
+- `' '!=mvinch(i,3+x)` — if the food is no longer at the expected position → break (die).
+
+```c
+mvaddstr(y>>8, x, 0>v?F:B);
+```
+
+Draws the head: `F` is `' '` (space) if `v<0` (moving up), `B` is `'='` if moving down. This is the classic trick where the head is drawn as a space or a wall character depending on direction.
+
+```c
+i=--s/-W;
+P(m,vpr,intw)(0,COLS-9," %u/%u ",(0<i)*i,b=b<i?i:b);
+```
+
+This prints the score: `i` is the number of food eaten (from `s`), and `b` is the high byte of the snake byte (the tail position). The score is printed as ` %u/%u ` at the bottom of the screen.
+
+```c
+refresh();
+if(++c==D){ c-=W; h=rand()%(LINES-H-6)+2; }
+```
+
+`c` is the food counter. When it reaches `D` (10), it resets (`c-=W` where `W` is 10) and picks a new random position for the food (`h`).
+
+```c
+flash();
+```
+
+This is the classic "flash the screen" death message.
+
+## Summary
+
+The program is a **curses-based snake game** with:
+- A snake that moves on a grid, with the head/tail encoded in a byte
+- Food that the snake eats to grow and score
+- Wall and self-collision death detection
+- Score display at the bottom
+- Screen flash on death
+- The whole thing written in a "no whitespace" style using `##` token pasting to create function names
+
+The `#include/*++**++*/<curses.h>` is just `<curses.h>` with the whitespace removed. [end of text]
+
+
