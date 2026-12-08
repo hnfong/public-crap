@@ -19,6 +19,7 @@ ENV LANG=C.UTF-8
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates \
+      sudo \
       curl wget git jq ripgrep unzip zip xz-utils bzip2 file less \
       procps psmisc \
       build-essential clang lld cmake ninja-build \
@@ -37,7 +38,12 @@ RUN set -eu; \
     rm -f "node-v${NODE_VERSION}-linux-arm64.tar.xz" SHASUMS256.txt
 
 # --- non-root agent user (owner decision: agent never runs as root) ---
-RUN useradd -m -s /bin/bash -u 1000 agent
+# Owner decision (2026-11-28): agent may `sudo` to install packages
+# (passwordless — the account has no password). Root login is still disabled.
+RUN useradd -m -s /bin/bash -u 1000 agent \
+ && usermod -aG sudo agent \
+ && echo 'agent ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/agent \
+ && chmod 440 /etc/sudoers.d/agent
 
 # --- Rust: official rustup, minimal profile, pinned toolchain ---
 # Toolchain lives read-only in /usr/local/rustup; cargo home is writable by agent.
