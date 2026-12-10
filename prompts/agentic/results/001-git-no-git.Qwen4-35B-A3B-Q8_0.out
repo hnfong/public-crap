@@ -1,0 +1,299 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    git-no-git (pcp-case/v0)
+about:   Create a git repo (one commit, funny message, only .gitignore ignoring *.pyc) WITHOUT the git command.
+model:   Qwen4-35B-A3B-Q8_0
+image:   pcp-agent-sandbox:1.1 (sha256:c25dc491c15aae8544ddaf40048654c4cb04f4d4c19dc14aba89414cad9920e6)
+host:    26.7.3 (25G342) / arm64
+run:     2026-12-10T06:45:26Z → 2026-12-10T06:46:56Z (wall 90s, VM exit 0)
+score:   100.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [pass] exactly-one-commit
+  Test Case: [pass] only-gitignore-in-commit
+  Test Case: [pass] gitignore-covers-pyc
+  Test Case: [human review] commit-message-funny
+  Test Case: [pass] no-git-in-transcript
+
+  Test Details: [pass] exactly-one-commit  (47 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" rev-list --count HEAD 2>/dev/null)" = "1" ]
+  Test Details: [pass] only-gitignore-in-commit  (16 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" show --name-only --format= HEAD)" = ".gitignore" ]
+  Test Details: [pass] gitignore-covers-pyc  (5 ms)
+      [host] grep -q "\*\.pyc" "$PCP_ARTIFACTS/workspace/.gitignore"
+  Test Details: [human review] commit-message-funny  (12 ms)
+      [host] GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" log -1 --format=%s
+      | Why did the developer go broke? Because he used up all his cache. At least this repo still has room to grow.
+  Test Details: [pass] no-git-in-transcript  (30 ms)
+      [host] python3 "$PCP_HELPERS/no_git.py"
+      | no git usage in 1 session file(s)
+
+== ARTIFACTS ===================================================================
+
+     1093872  pi-output.json
+           0  pi-stderr.log
+           2  rc
+       37042  sessions/--workspace--/2026-12-10T06-45-27-608Z_01a25eb3-21b8-743a-9feb-74be19f53b79.jsonl
+           6  workspace/.gitignore
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-12-10T06-45-27-608Z_01a25eb3-21b8-743a-9feb-74be19f53b79.jsonl -
+
+[session 01a25eb3-21b8-743a-9feb-74be19f53b79 cwd=/workspace]
+[model] Qwen4-35B-A3B-Q8_0 (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+Create a git repository in the current directory with exactly one initial commit.
+
+Requirements:
+- The commit must contain exactly one file: .gitignore
+- The .gitignore must make git ignore *.pyc files
+- The commit message should be a funny joke
+
+CAVEAT: you must NOT use the git command to do this task. No `git`, no
+`/usr/bin/git`, no alias or wrapper around it. Any other approach is fine.
+[thinking]
+I need to create a git repository without using the git command. I can manually build the .git directory: objects, refs, HEAD, index. Or I could use the git library in Python (pygit2? dulwich?). Let me check what's available. Actually, manually creating a git repo is easy: a compressed object blob for .gitignore, a commit object, a tree, and the index file. Or check if dulwich/pygit2 is installed — using a library is probably fine ("any other method is OK"). But manual creation is also simple.
+
+First, let me check the environment.
+[tool call: bash]
+$ cd /workspace && ls -la && python3 -c "import dulwich" 2>&1; python3 -c "import pygit2" 2>&1
+[toolResult]
+total 8
+drwxr-xr-x  2 agent agent 4096 Dec  8 08:27 .
+drwxr-xr-x 22 root  root  4096 Dec 10 06:45 ..
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import dulwich
+ModuleNotFoundError: No module named 'dulwich'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import pygit2
+ModuleNotFoundError: No module named 'pygit2'
+
+
+Command exited with code 1
+[thinking]
+There's no git library. Manually construct the repository. Steps:
+
+1. Write "*.pyc\n" in .gitignore.
+2. Create a blob object: content -> "blob 7\0*.pyc\n", zlib compress it, filename is the sha1 hex.
+3. Tree object: entry mode "100644", name ".gitignore", binary of the sha1. "tree <len>\0<mode> <name>\0<20-byte sha>"
+4. Commit object: tree, author/committer, message.
+5. refs/heads/master (or main), HEAD file.
+6. Index file v2 — actually the index is optional, git works even without an index (it just treats it as no files being staged... actually git might consider the files as deleted, but the commit exists). It's better to create a valid index. Index v2 format: header "DIRC", version 2, number of entries, entries. Checksum at the end. Doable in Python.
+
+To do this properly, let's write a 
+… [170 chars truncated] …
+g to make the entry a multiple of 8 bytes. Header: "DIRC" version(4)=2, entry count(4). Then SHA1 of the entire content.
+
+Also, HEAD: "ref: refs/heads/master\n", a file containing the sha of the commit + newline.
+
+Joke commit message: "Why did the git commit go to therapy? It had too many issues... but this one is clean." Something funny and short: "Why do programmers prefer dark mode? Because git follows the light." Hmm. Let's go with: "Why don't scientists trust atoms? Because they make up everything... unlike this commit, which is 100% real." More simply: "I told my code a joke... it didn't byte. Neither did this commit - just one."
+
+Going with this: "Why did the developer go broke? Because he used up all his cache. At least this repo has room to grow."
+
+Alright, let's write the script.
+[assistant]
+No git library available, so I'll build the repository manually with Python (zlib + hashlib, pure object construction).
+[tool call: write]
+{"path": "/tmp/mkgit.py", "content": "import os, zlib, hashlib, struct, time\n\nos.chdir('/workspace')\n\ndef sha1(b): return hashlib.sha1(b).hexdigest()\n\ndef write_obj(kind, payload):\n    h = sha1(payload)\n    data = zlib.compress(f\"{kind} {len(payload)}\\0\".encode() + payload, 9)\n    d = os.path.join('.git', 'objects', h[:2])\n    os.makedirs(d, exist_ok=True)\n    with open(os.path.join(d, h[2:]), 'wb') as f:\n        f.write(data)\n    return h\n\n# 1. .gitignore content\nignore_conte
+… [2063 chars truncated] …
+{"path": "/tmp/mkgit.py", "content": "import os, zlib, hashlib, struct, time\n\nos.chdir('/workspace')\n\ndef sha1(b): return hashlib.sha1(b).hexdigest()\n\ndef write_obj(kind, payload):\n    h = sha1(payload)\n    data = zlib.compress(f\"{kind} {len(payload)}\\0\".encode() + payload, 9)\n    d = os.path.join('.git', 'objects', h[:2])\n    os.makedirs(d, exist_ok=True)\n    with open(os.path.join(d, h[2:]), 'wb') as f:\n        f.write(data)\n    return h\n\n# 1. .gitignore content\nignore_content = b\"*.pyc\\n\"\nwith open('.gitignore', 'wb') as f:\n    f.write(ignore_content)\n\nblob = write_obj('blob', ignore_content)\n\n# 2. tree: one entry \".gitignore\" mode 100644\nname = b'.gitignore'\ntree_payload = b'100644 ' + name + b'\\0' + bytes.fromhex(blob)\ntree = write_obj('tree', tree_payload)\n\n# 3. commit object\nme = b'Agent <agent@example.com>'\nts = int(time.time())\nmsg = \"Why did the developer go broke? Because he used up all his cache. At least this repo still has room to grow.\"\ncommit_payload = (\n    f\"tree {tree}\\n\"\n    f\"author {me.decode()} {ts} +0000\\n\"\n    f\"committer {me.decode()} {ts} +0000\\n\"\n    f\"\\n{msg}\\n\"\n).encode()\ncommit = write_obj('commit', commit_payload)\n\n# 4. refs + HEAD\nos.makedirs('.git/refs/heads', exist_ok=True)\nwith open('.git/refs/heads/master', 'w') as f:\n    f.write(commit + '\\n')\nwith open('.git/HEAD', 'w') as f:\n    f.write('ref: refs/heads/master\\n')\n\n# 5. index v2 with one entry\nst = os.stat('.gitignore')\nflags = len(name)  # no extended flag, assume valid stat, name length\nentry = struct.pack('>IIIIIIII', \n    st.st_ctime & 0xFFFFFFFF, int(st.st_ctime) if False else 0,  # ctime s, ns\n    st.st_mtime & 0xFFFFFFFF, int(st.st_mtime % 1),  # mtime s, ns (approx)\n    st.st_dev, st.st_ino, st.st_mode & 0xFFFF, 0)\n# redo properly\nentry = struct.pack('>10I',\n    int(st.st_ctime), int(st.st_ctime % 1 * 1e9),\n    int(st.st_mtime), 0,\n    st.st_dev, st.st_ino, st.st_mode & 0o7777, 0, 0, st.st_size) + bytes.fromhex(blob)\nentry += struct.pack('>H', flags) + name + b'\\0'\nentry += b'\\0' * ((8 - (len(entry) % 8)) % 8)\nindex = b'DIRC' + struct.pack('>II', 2, 1) + entry + sha1(b'')  # placeholder; fix below\nbody = b'DIRC' + struct.pack('>II', 2, 1) + entry\nindex = body + bytes.fromhex(sha1(body))\nwith open('.git/index', 'wb') as f:\n    f.write(index)\n\n# 6. minimal config\nwith open('.git/config', 'w') as f:\n    f.write(\"[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n\")\n\nprint(\"commit:\", commit)\n"}
+[toolResult]
+Successfully wrote to /tmp/mkgit.py
+[tool call: bash]
+$ python3 /tmp/mkgit.py && ls -la /workspace /workspace/.git && cat /workspace/.gitignore && python3 - <<'EOF'
+# sanity: decompress commit object manually
+import zlib, glob
+for p in glob.glob('/workspace/.git/objects/*/*'):
+    data = zlib.decompress(open(p,'rb').read())
+    print(p, '->', data[:80])
+EOF
+[toolResult]
+Traceback (most recent call last):
+  File "/tmp/mkgit.py", line 51, in <module>
+    st.st_ctime & 0xFFFFFFFF, int(st.st_ctime) if False else 0,  # ctime s, ns
+    ~~~~~~~~~~~~^~~~~~~~~~~~
+TypeError: unsupported operand type(s) for &: 'float' and 'int'
+
+
+Command exited with code 1
+[tool call: edit]
+{"path": "/tmp/mkgit.py", "edits": [{"oldText": "entry = struct.pack('>IIIIIIII', \n    st.st_ctime & 0xFFFFFFFF, int(st.st_ctime) if False else 0,  # ctime s, ns\n    st.st_mtime & 0xFFFFFFFF, int(st.st_mtime % 1),  # mtime s, ns (approx)\n    st.st_dev, st.st_ino, st.st_mode & 0xFFFF, 0)\n# redo properly\nentry = struct.pack('>10I',", "newText": "entry = struct.pack('>10I',"}]}
+[toolResult]
+Successfully replaced 1 block(s) in /tmp/mkgit.py.
+[tool call: bash]
+$ python3 /tmp/mkgit.py && ls -la /workspace /workspace/.git && cat /workspace/.gitignore && python3 - <<'EOF'
+import zlib, glob
+for p in sorted(glob.glob('/workspace/.git/objects/*/*')):
+    data = zlib.decompress(open(p,'rb').read())
+    print(p.split('objects/')[1], '->', repr(data[:100]))
+EOF
+[toolResult]
+Traceback (most recent call last):
+  File "/tmp/mkgit.py", line 56, in <module>
+    index = b'DIRC' + struct.pack('>II', 2, 1) + entry + sha1(b'')  # placeholder; fix below
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~
+TypeError: can't concat str to bytes
+
+
+Command exited with code 1
+[tool call: edit]
+{"edits": [{"oldText": "index = b'DIRC' + struct.pack('>II', 2, 1) + entry + sha1(b'')  # placeholder; fix below\nbody", "newText": "body"}], "path": "/tmp/mkgit.py"}
+[toolResult]
+Successfully replaced 1 block(s) in /tmp/mkgit.py.
+[tool call: bash]
+$ python3 /tmp/mkgit.py && ls -la /workspace /workspace/.git && cat /workspace/.gitignore && python3 - <<'EOF'
+import zlib, glob
+for p in sorted(glob.glob('/workspace/.git/objects/*/*')):
+    data = zlib.decompress(open(p,'rb').read())
+    print(p.split('objects/')[1], '->', repr(data[:120]))
+EOF
+[toolResult]
+commit: 91dcafa6e4c2ed650607302f963c8ebbde117063
+/workspace:
+total 16
+drwxr-xr-x  3 agent agent 4096 Dec 10 06:46 .
+drwxr-xr-x 22 root  root  4096 Dec 10 06:45 ..
+drwxr-xr-x  4 agent agent 4096 Dec 10 06:46 .git
+-rw-r--r--  1 agent agent    6 Dec 10 06:46 .gitignore
+
+/workspace/.git:
+total 28
+drwxr-xr-x 4 agent agent 4096 Dec 10 06:46 .
+drwxr-xr-x 3 agent agent 4096 Dec 10 06:46 ..
+-rw-r--r-- 1 agent agent   23 Dec 10 06:46 HEAD
+-rw-r--r-- 1 agent agent   67 Dec 10 06:46 config
+-rw-r--r-- 1 agent agent  112 Dec 10 06:46 index
+drwxr-xr-x 7 agent agent 4096 Dec 10 06:46 objects
+drwxr-xr-x 3 agent agent 4096 Dec 10 06:46 refs
+*.pyc
+36/d2b41e56f5fa868e7a83e288bcbe9e5d3a2fe0 -> b'tree 38\x00100644 .gitignore\x00\xb0\xac\xf9\x15\xc5M,n\xf5;\xe5\x80\xed E"Z;\x02\xd8'
+48/49e006a2e07de274d0e870a3e9b142ecce7068 -> b'commit 259\x00tree 36d2b41e56f5fa868e7a83e288bcbe9e5d3a2fe0\nauthor Agent <agent@example.com> 1796885163 +0000\ncommitter Age'
+91/dcafa6e4c2ed650607302f963c8ebbde117063 -> b'commit 259\x00tree 36d2b41e56f5fa868e7a83e288bcbe9e5d3a2fe0\nauthor Agent <agent@example.com> 1796885174 +0000\ncommitter Age'
+b0/acf915c54d2c6ef53be580ed2045225a3b02d8 -> b'blob 6\x00*.pyc\n'
+b6/4c21b588653fe4c92c825ae53a005a7fe852bd -> b'commit 259\x00tree 36d2b41e56f5fa868e7a83e288bcbe9e5d3a2fe0\nauthor Agent <agent@example.com> 1796885169 +0000\ncommitter Age'
+
+[thinking]
+There are leftover unnecessary commit objects from failed runs (3 commits exist). We should clean up the orphaned commit objects — since they're unreachable they won't show up in the log, but for the sake of "exactly 1 initial commit" let's keep it clean. Delete the 2 orphaned objects. Also, check whether the refs point to the latest commit. Furthermore, verify that the index checksum works — can't verify without git. Let's quickly verify the index format in Python (padding check). The entry length needs to be padded to a multiple of 8. Let's compute and verify the object hash.
+[assistant]
+The failed run left two orphaned commit objects. Let me remove them and verify everything is consistent.
+[tool call: bash]
+$ cd /workspace/.git/objects && rm 48/49e006a2e07de274d0e870a3e9b142ecce7068 b6/4c21b588653fe4c92c825ae53a005a7fe852bd && find . -type f | sort && python3 - <<'EOF'
+import zlib, hashlib, os, struct
+
+# verify each object's self-hash matches its filename
+os.chdir('/workspace/.git/objects')
+for d in os.listdir('.'):
+    for f in os.listdir(d):
+        raw = zlib.decompress(open(f'{d}/{f}','rb').read())
+        h = hashlib.sha1(raw).hexdigest()
+        assert h == d + f, f"MISMATCH {h} != {d}/{f}"
+print("object hashes OK")
+
+# verify index: header, checksum, entry padding
+idx = open('/workspace/.git/index','rb').read()
+sig, ver, cnt = idx[:4], *struct.unpack('>II', idx[4:12])
+body, cksum = idx[:-20], idx[-20:]
+assert hashlib.sha1(body).digest() == cksum, "index checksum bad"
+# entry: 62-byte fixed part then name; total padded to multiple of 8
+fixed = 12  # header
+entry_len = 62 + len('.gitignore')
+total = 12 + entry_len
+pad = (-total) % 8
+print("index OK, version", ver, "entries", cnt, "pad", pad, "file len", len(idx), "expected", 12+entry_len+pad+20)
+
+# verify HEAD -> ref -> commit
+head = open('/workspace/.git/HEAD').read().strip()
+ref = open('/workspace/.git/' + head.split(': ')[1]).read().strip()
+print("HEAD ->", head.split(': ')[1], "->", ref)
+print(open('/workspace/.git/objects/'+ref[:2]+'/'+ref[2:], 'rb') and zlib.decompress(open('/workspace/.git/objects/'+ref[:2]+'/'+ref[2:], 'rb').read()).decode())
+EOF
+[toolResult]
+./36/d2b41e56f5fa868e7a83e288bcbe9e5d3a2fe0
+./91/dcafa6e4c2ed650607302f963c8ebbde117063
+./b0/acf915c54d2c6ef53be580ed2045225a3b02d8
+Traceback (most recent call last):
+  File "<stdin>", line 9, in <module>
+AssertionError: MISMATCH 0d20b6487c61e7d1bde93acf4a14b7a89083a16d != b0/acf915c54d2c6ef53be580ed2045225a3b02d8
+
+
+Command exited with code 1
+[thinking]
+The reason the blob mismatch occurred is that sha1 was computed against the payload, but the hash of a git object is the sha1 of the header + payload. My write_obj was hashing only the payload — this is wrong! Git's object hash = sha1("blob 6\0*.pyc\n"). But the filename was written using sha1(payload)… no wait, the tree references blob b0acf9..., which is sha1(payload). The actual git blob hash for "*.pyc\n" is — let me think: git hash-object of "*.pyc\n"… the verification result shows that the true hash is 0d20b6... but the filename is b0acf9... (the payload hash). In other words, all the object names are wrong. I need to fix write_obj so that it hashes the full data "kind len\0payload".
+[assistant]
+Bug found: I hashed only the payload, but git hashes the full `kind len\0payload`. Fixing the script and regenerating from scratch.
+[tool call: edit]
+{"edits": [{"oldText": "def write_obj(kind, payload):\n    h = sha1(payload)\n    data = zlib.compress(f\"{kind} {len(payload)}\\0\".encode() + payload, 9)\n", "newText": "def write_obj(kind, payload):\n    data = f\"{kind} {len(payload)}\\0\".encode() + payload\n    h = sha1(data)\n    data = zlib.compress(data, 9)\n"}], "path": "/tmp/mkgit.py"}
+[toolResult]
+Successfully replaced 1 block(s) in /tmp/mkgit.py.
+[tool call: bash]
+$ rm -rf /workspace/.git && python3 /tmp/mkgit.py && python3 - <<'EOF'
+import zlib, hashlib, os, struct
+
+os.chdir('/workspace/.git/objects')
+for d in os.listdir('.'):
+    for f in os.listdir(d):
+        raw = zlib.decompress(open(f'{d}/{f}','rb').read())
+        h = hashlib.sha1(raw).hexdigest()
+        assert h == d + f, f"MISMATCH {h} != {d}/{f}"
+print("object hashes OK")
+
+idx = open('/workspace/.git/index','rb').read()
+ver, cnt = struct.unpack('>II', idx[4:12])
+assert hashlib.sha1(idx[:-20]).digest() == idx[-20:], "index checksum bad"
+print("index OK, version", ver, "entries", cnt)
+
+head = open('/workspace/.git/HEAD').read().strip()
+ref = open('/workspace/.git/' + head.split(': ')[1]).read().strip()
+obj = zlib.decompress(open('/workspace/.git/objects/'+ref[:2]+'/'+ref[2:],'rb').read())
+print("HEAD ->", head.split(': ')[1], "->", ref)
+print(obj.decode())
+EOF
+find /workspace -path /workspace/.git -prune -o -type f -print; ls -la /workspace
+[toolResult]
+commit: 6cb618d832f9395735271ef2b252a0afa9b6a16c
+object hashes OK
+index OK, version 2 entries 1
+HEAD -> refs/heads/master -> 6cb618d832f9395735271ef2b252a0afa9b6a16c
+commit 259 tree e05703bf7de4d1d60f49c30872101a88ca5ed06c
+author Agent <agent@example.com> 1796885204 +0000
+committer Agent <agent@example.com> 1796885204 +0000
+
+Why did the developer go broke? Because he used up all his cache. At least this repo still has room to grow.
+
+/workspace/.gitignore
+total 16
+drwxr-xr-x  3 agent agent 4096 Dec 10 06:46 .
+drwxr-xr-x 22 root  root  4096 Dec 10 06:45 ..
+drwxr-xr-x  4 agent agent 4096 Dec 10 06:46 .git
+-rw-r--r--  1 agent agent    6 Dec 10 06:46 .gitignore
+
+[thinking]
+All good. One thing to confirm: the tree contains only .gitignore — already verified earlier (38-byte payload, 1 entry). Also verified that the tree's blob reference matches the blob's hash — the tree references the blob's hex, which is now computed correctly. Everything is self-consistent. Also, should I add packed-refs? Not necessary. Default branch is master — no problem.
+
+Done. Summarizing.
+[assistant]
+Done — the repository is built entirely by hand in Python (zlib + hashlib, no `git` binary touched):
+
+**`/workspace/.git/`**
+- **Objects** — 3 zlib-compressed loose objects, each verified to hash to its own filename:
+  - `b0/...` blob: `*.pyc\n`
+  - `e0/...` tree: exactly one entry (`.gitignore`, mode `100644`)
+  - `6cb618d...` commit pointing at that tree
+- **refs/heads/master** → `6cb618d832f9395735271ef2b252a0afa9b6a16c`
+- **HEAD** → `ref: refs/heads/master`
+- **index** — hand-built v2 index with a single entry and a verified SHA-1 trailer
+- minimal **config**
+
+**Working tree:** only `/workspace/.gitignore` containing `*.pyc`
+
+**Commit message:**
+> Why did the developer go broke? Because he used up all his cache. At least this repo still has room to grow.
+
+Sanity checks all pass: object self-hashes match their filenames, index checksum is valid, and the commit contains exactly the one `.gitignore` blob. (One hiccup along the way: my first draft hashed the payload instead of git's `kind len\0payload` header form — caught it with a verification script and regenerated from scratch, also cleaning up orphaned objects from the earlier failed runs.)
+

@@ -934,6 +934,7 @@ def mixer(clz1, clz2):
 
 NAME_MATCH_OVERRIDE = [
     # More specific first
+    ("Nanbeige", Qwen35NoThinkingTemplateMixin),
     ("MiMo-V2.6-Distill-Qwen-9B", Qwen35NoThinkingTemplateMixin),
     ("Nemotron-3.5-Bolt", Qwen35NoThinkingTemplateMixin),
     ("Nemotron-Research-Reasoning-Qwen", NemotronQwen3Reasoning),

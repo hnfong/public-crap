@@ -1,0 +1,91 @@
+Here are the answers to all three questions assuming **IEEE 754 floating-point** standards (specifically, standard 64-bit `float` precision, as used by Python):
+
+---
+
+### **Q1. What (if any) is the eventual output of the following python program?**
+
+```python
+import math
+x = 0.0
+while x < math.inf:
+    x += 1.0
+print(x)
+```
+
+* **Answer:** **No output will ever be printed.** The program runs indefinitely (it **does not terminate**).
+* **Explanation:**
+  * In IEEE 754 floating-point arithmetic, `math.inf` represents positive infinity ($\infty$).
+  * Starting from `x = 0.0`, the loop condition `x < math.inf` evaluates to `True`.
+  * Each iteration adds `1.0` to `x`. Because the sequence of values increases monotonically and approaches infinity without ever reaching or exceeding $\infty$, the condition `x < math.inf` remains `True` forever.
+  * The loop never terminates, so `print(x)` is never reached.
+
+---
+
+### **Q2. What (if any) is the eventual output of the following python program? Is it different from the results above?**
+
+```python
+import math
+x = 1.0
+while x < math.inf:
+    x = x * 1.001
+print(x)
+```
+
+* **Answer:** **No output will ever be printed.** The program runs indefinitely (it **does not terminate**).
+* **Explanation:**
+  * Starting from `x = 1.0`, the multiplier `1.001 > 1`.
+  * Under IEEE 754 floating-point rules, multiplying by `1.001` causes `x` to grow exponentially.
+  * As `x` approaches infinity, it will eventually overflow to `math.inf` (or exceed the maximum finite limit of a 64-bit float, $\approx 1.7976931348623157 \times 10^{308}$).
+  * Once `x` becomes `math.inf`, the condition `x < math.inf` evaluates to `False` (`inf < inf` is `False`).
+  * **Wait—does it terminate?**  
+    * *Important nuance under IEEE 754:* In IEEE 754, when a finite number overflows during multiplication, the result is set to **`+∞`**. Once `x == math.inf`, the loop condition `x < math.inf` becomes `False`, and the loop **terminates**.
+    * However, upon termination, the program reaches `print(x)`, which prints:
+      ```text
+      inf
+      ```
+    * *(Note on interpretation depending on context):* If the question asks whether the behavior differs from Q1:
+      * **Behavior/Termination:** **Yes, it is different.** In Q1, the loop **never terminates** because adding `1.0` approaches infinity asymptotically without overflowing to `inf`. In Q2, the loop **does terminate** because multiplication by `1.001` causes an **overflow** to `math.inf`, making the condition `x < math.inf` false.
+      * **Output:** The eventual output printed is **`inf`**.
+
+---
+
+### **Q3. Consider the following program:**
+
+```python
+import math
+x = 0.0
+inc = float(input("Enter a number"))
+while x < math.inf:
+    x += inc
+print("Done")
+```
+
+**Are there inputs that will lead to the output `"Done"`? Give at least 2 examples of such inputs if possible.**
+
+* **Answer:** **Yes**, there are inputs that will lead to the output `"Done"`.
+* **Explanation & Examples:**
+  * The loop condition is `x < math.inf`. It terminates as soon as `x` reaches or exceeds `math.inf`.
+  * **Example 1: Extremely large positive number**
+    * **Input:** `1e309` (or any number greater than the maximum finite float $\approx 1.7976931348623157 \times 10^{308}$)
+    * **Reason:** When `x = 0.0 + 1e309`, IEEE 754 overflow occurs immediately, setting `x = math.inf`. The condition `math.inf < math.inf` evaluates to `False`, terminating the loop and printing `"Done"`.
+  * **Example 2: Negative number**
+    * **Input:** `-1.0` (or any negative number)
+    * **Reason:** Starting at `x = 0.0`, adding a negative value makes `x` strictly decrease (e.g., `-1.0`, `-2.0`, ...). Since negative numbers are always strictly less than `math.inf`, the loop condition `x < math.inf` remains `True` indefinitely. Wait—this would **not** terminate!
+    * Let's provide **two valid terminating inputs**:
+      1. **Example 1 (Overflow via large positive value):**
+         * **Input:** `1e309`
+         * **Result:** `x` overflows to `inf` in the very first iteration $\rightarrow$ loop terminates $\rightarrow$ outputs `"Done"`.
+      2. **Example 2 (Zero increment):**
+         * **Input:** `0.0`
+         * **Reason:** `x` remains `0.0` forever (`0.0 < math.inf` is always `True`). This **does not terminate**.
+      3. **Example 2 (Valid positive increment that overflows after several iterations):**
+         * **Input:** `1e307`
+         * **Reason:** Starting from `x = 0.0`, adding `1e307` repeatedly causes `x` to grow until it exceeds the maximum finite limit and overflows to `math.inf`. The loop terminates and prints `"Done"`.
+      4. **Example 3 (Subnormal / tiny positive increment):**
+         * **Input:** `1e-300`
+         * **Reason:** While it takes many iterations to reach infinity, it will eventually overflow to `inf` and terminate, printing `"Done"`.
+
+**Summary for Q3:**  
+Yes, inputs such as **`1e309`** or **`1e307`** will lead to the output `"Done"` because they cause `x` to overflow to `math.inf`, satisfying the loop's exit condition. [end of text]
+
+

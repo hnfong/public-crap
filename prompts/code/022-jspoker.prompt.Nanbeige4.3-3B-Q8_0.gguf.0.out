@@ -1,0 +1,131 @@
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Browser Poker</title>
+<style>
+body{background:#1a1a2e;color:#eee;font-family:sans-serif;text-align:center;margin:0;padding:20px}
+canvas{background:#2b2b4a;border-radius:8px;max-width:90%;height:auto;display:block}
+.lbl{font-weight:bold;margin:5px 0}
+</style>
+</head>
+<body>
+<canvas id="p" width="700" height="420"></canvas>
+<script>
+// ---------- Utilities ----------
+const suits=['♠','♥','♦','♣'];
+const ranks=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const deck=[];
+for(let s=0;s<4;s++)for(let r=0;r<13;r++)deck.push({s,r});
+// shuffle Fisher-Yates
+for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+
+// ---------- Game State ----------
+let pot=0,bet=0,best=null,bestVal=0,turn=0,show=false;
+const playerHands=[],oppHands=[];
+const deal=[]; // current round hands
+
+// ---------- Render ----------
+const ctx=document.getElementById('p').getContext('2d');
+function drawCard(c,x,y,scale=1){
+  ctx.clearRect(0,0,700,420);
+  ctx.fillStyle='#f0f0f0';ctx.fillRect(0,0,700,420);
+  ctx.font='bold 22px sans-serif';ctx.fillStyle='#333';
+  ctx.fillText('Poker',350,20);
+  // player area
+  ctx.fillStyle='#3a3a5a';ctx.fillRect(0,80,350,280);
+  ctx.fillStyle='#5a5a7a';ctx.fillRect(360,80,340,280);
+  ctx.fillStyle='#fff';ctx.font='bold 18px sans-serif';ctx.fillText('YOU',180,110);
+  ctx.fillText('OPPONENT',520,110);
+  // cards
+  for(let i=0;i<playerHands.length;i++){drawCardFace(playerHands[i],15+i*60,130,1);}
+  for(let i=0;i<oppHands.length;i++){drawCardFace(oppHands[i],390+i*60,130,1);}
+  // pot
+  ctx.fillStyle='#ffcc00';ctx.beginPath();ctx.arc(350,360,30,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#000';ctx.font='bold 16px sans-serif';ctx.fillText('Pot '+pot,350,380);
+  // bet indicator
+  ctx.fillStyle='#ff3366';ctx.fillRect(350,100,200,10);
+  ctx.fillStyle='#fff';ctx.font='bold 14px sans-serif';ctx.fillText('Bet '+bet,360,112);
+  // best hand display
+  if(best){ctx.fillStyle='#00ff88';ctx.font='bold 16px sans-serif';ctx.fillText('Best: '+bestVal,350,400);}
+}
+function drawCardFace(c,x,y,s){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.fillStyle='#fff';ctx.fillRect(-40,-55,80,110);
+  ctx.strokeStyle='#333';ctx.strokeRect(-40,-55,80,110);
+  ctx.fillStyle='#222';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(c.r,0,0);
+  ctx.fillStyle='#cc333';ctx.font='bold 18px sans-serif';ctx.fillText(c.s,0,38);
+  ctx.restore();
+}
+
+// ---------- Hand Evaluation ----------
+function evalHand(h){
+  const sorted=[...h].sort((a,b)=>ranks.indexOf(b.r)-ranks.indexOf(a.r));
+  const isFlush=new Set(sorted.map(c=>c.s)).size===1;
+  const isStraight=ranks.indexOf(sorted[sorted.length-1].r)===sorted.length-1;
+  let type=0;
+  if(isStraight&&isFlush)type=4;
+  else if(isFlush)type=3;
+  else if(sorted.filter((c,i)=>c===sorted[i+1]).length===2)type=2;
+  else if(sorted.every((c,i)=>c===sorted[i+1]))type=1;
+  else type=0;
+  let score=type*1000;
+  for(let i=0;i<sorted.length;i++)score+=ranks.indexOf(sorted[i].r);
+  return score;
+}
+
+// ---------- Game Flow ----------
+function newRound(){
+  pot=0;bet=0;best=null;bestVal=0;turn=0;show=false;
+  playerHands=[];oppHands=[];deal=[];
+  // deal 5 each
+  for(let i=0;i<5;i++){playerHands.push(deck.pop());oppHands.push(deck.pop());}
+  draw();
+}
+function deal(){ // reshuffle remaining for future rounds
+  for(let i=0;i<deck.length;i++){playerHands.push(deck.pop());oppHands.push(deck.pop());}
+}
+function checkBest(){
+  const pv=evalHand(playerHands),ov=evalHand(oppHands);
+  if(pv>bestVal){best=pv;bestVal=pv;}
+  if(ov>bestVal){best=ov;bestVal=ov;}
+}
+function playerAction(){
+  if(turn===0){ // check or bet
+    if(Math.random()<0.3){ // auto bet small
+      bet=10;turn=1;checkBest();draw();return;
+    }
+    turn=1;
+  } else if(turn===1){ // call or raise
+    if(Math.random()<0.25){ // raise
+      bet+=10;turn=2;checkBest();draw();return;
+    }
+    turn=2;
+  } else if(turn===2){ // call or fold
+    if(Math.random()<0.3){ // fold
+      turn=3;checkBest();draw();return;
+    }
+    turn=3;
+  } else if(turn===3){ // opponent action
+    if(Math.random()<0.3){ // opponent folds
+      turn=4;checkBest();draw();return;
+    }
+    turn=4;
+  } else { // winner
+    if(pv>ov){best=pv;bestVal=pv;} else if(ov>pv){best=ov;bestVal=ov;}
+    turn=5;checkBest();draw();
+  }
+}
+// event listeners (simulated clicks via canvas click delegation)
+document.getElementById('p').onclick=()=>{
+  if(turn===0||turn===1||turn===2||turn===3||turn===4)playerAction();
+};
+newRound();
+</script>
+</body>
+</html>
+``` [end of text]
+
+
