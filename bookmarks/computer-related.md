@@ -571,6 +571,11 @@ Computer technology related.
   - https://github.com/dbreunig/nesformer
   - https://news.ycombinator.com/item?id=50307402
 - https://simonwillison.net/2026/Nov/3/qwen-can-interpret-model-weights/
+- https://github.com/tiann/idroid - Run unmodified iOS natively on Android, inside an ordinary app. No flashing. No root. No CPU emulation.
+- https://www.reddit.com/r/LocalLLaMA/comments/1y78fcr/a_52_kb_webassembly_engine_that_runs_qwen352b_in/
+- https://x.com/chiu_hans/status/2129934688076890275 https://x.com/cosmoscharf/status/2130640471596916778 Asked Gemini to burn a 3D model onto Blu-ray.
+- https://github.com/ds-kimi/keytremor - keytremor reads what you type on a MacBook from the laptop's built-in motion sensor.
+
 
 
 ## Experimental Languages
