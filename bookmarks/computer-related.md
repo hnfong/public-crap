@@ -89,6 +89,7 @@ Computer technology related.
 - ☆ https://en.wikipedia.org/wiki/Post_correspondence_problem - A rather surprising undeciable result.
 - https://computerhistory.org/blog/adobe-photoshop-source-code/
 - https://developers.google.com/machine-learning/glossary/
+- https://arxiv.org/abs/2612.22767 The Three-Body Problem is Computationally Hard (PSPACE-hard)
 
 
 ## Open Source Tools
