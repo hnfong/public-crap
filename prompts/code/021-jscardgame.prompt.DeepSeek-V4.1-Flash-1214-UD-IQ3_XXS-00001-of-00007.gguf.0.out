@@ -1,0 +1,87 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gravity Solitaire</title>
+<style>
+body{margin:0;background:#1a1a2e;color:#eee;font-family:monospace;display:flex;flex-direction:column;align-items:center;user-select:none}
+#hud{padding:8px;font-size:14px}
+#board{position:relative;width:700px;height:560px;background:#16213e;border-radius:8px;overflow:hidden}
+.card{position:absolute;width:70px;height:98px;border-radius:6px;background:#fff;color:#000;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;transition:left .15s,top .15s;font-size:12px;padding:4px;box-sizing:border-box}
+.card.red{color:#c00}
+.card.back{background:linear-gradient(135deg,#2a4d8f,#1a2d5f);color:transparent;border:2px solid #fff}
+.card .r{position:absolute;top:2px;left:4px;font-weight:bold}
+.card .s{position:absolute;bottom:2px;right:4px;font-size:20px}
+.card .m{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px}
+.slot{position:absolute;width:70px;height:98px;border:2px dashed #4a5a8a;border-radius:6px;box-sizing:border-box}
+#msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;color:#ffd700;text-shadow:0 0 10px #000;display:none;z-index:100}
+</style></head><body>
+<div id="hud">Gravity Solitaire — click a card to flip it. Cards fall down when space below is empty. Match pairs to clear. <span id="score">Score: 0</span> <button id="new">New</button></div>
+<div id="board"><div id="msg"></div></div>
+<script>
+const SUITS=['♠','♥','♦','♣'],RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const W=70,H=98,BW=700,BH=560;
+let cards=[],score=0,cols=7,rows=5,slotW=90,slotH=110,ox=20,oy=20;
+const board=document.getElementById('board'),msg=document.getElementById('msg'),scoreEl=document.getElementById('score');
+function isRed(s){return s==='♥'||s==='♦'}
+function makeDeck(){let d=[];for(let s of SUITS)for(let r of RANKS)d.push({s,r});return d}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newGame(){
+  board.querySelectorAll('.card,.slot').forEach(e=>e.remove());
+  msg.style.display='none';score=0;scoreEl.textContent='Score: 0';cards=[];
+  let deck=shuffle(makeDeck()).slice(0,cols*rows);
+  for(let i=0;i<cols*rows;i++){
+    let c=deck[i],col=i%cols,row=Math.floor(i/cols);
+    let x=ox+col*slotW,y=oy+row*slotH;
+    let el=document.createElement('div');el.className='card back';
+    el.style.left=x+'px';el.style.top=y+'px';
+    el.innerHTML=`<div class="r">${c.r}</div><div class="m">${c.s}</div><div class="s">${c.s}</div>`;
+    if(isRed(c.s))el.classList.add('red');
+    board.appendChild(el);
+    let obj={el,s:c.s,r:c.r,x,y,faceUp:false,cleared:false,id:i};
+    el.onclick=()=>flip(obj);
+    cards.push(obj);
+  }
+  for(let i=0;i<cols*rows;i++){
+    let col=i%cols,row=Math.floor(i/cols);
+    let sl=document.createElement('div');sl.className='slot';
+    sl.style.left=(ox+col*slotW)+'px';sl.style.top=(oy+row*slotH)+'px';
+    board.appendChild(sl);
+  }
+}
+function flip(c){
+  if(c.cleared)return;
+  if(!c.faceUp){c.faceUp=true;c.el.classList.remove('back');return}
+  // try match with another face-up card
+  let match=cards.find(o=>o!==c&&o.faceUp&&!o.cleared&&o.r===c.r&&o.s===c.s);
+  if(match){clearPair(c,match);return}
+  // flip back
+  c.faceUp=false;c.el.classList.add('back');
+}
+function clearPair(a,b){
+  a.cleared=b.cleared=true;a.faceUp=b.faceUp=false;
+  a.el.style.opacity='0';b.el.style.opacity='0';
+  setTimeout(()=>{a.el.remove();b.el.remove()},200);
+  score+=10;scoreEl.textContent='Score: '+score;
+  // gravity: cards above fall down
+  setTimeout(applyGravity,50);
+  setTimeout(checkWin,300);
+}
+function applyGravity(){
+  let active=cards.filter(c=>!c.cleared);
+  // group by column
+  for(let col=0;col<cols;col++){
+    let colCards=active.filter(c=>Math.round((c.x-ox)/slotW)===col);
+    colCards.sort((a,b)=>a.y-b.y);
+    // stack from bottom
+    let baseY=oy+(rows-1)*slotH;
+    for(let i=colCards.length-1;i>=0;i--){
+      let c=colCards[i],targetY=baseY-(colCards.length-1-i)*slotH;
+      if(c.y<targetY){c.y=targetY;c.el.style.top=c.y+'px'}
+    }
+  }
+}
+function checkWin(){
+  if(cards.every(c=>c.cleared)){msg.textContent='YOU WIN! Score: '+score;msg.style.display='block'}
+}
+document.getElementById('new').onclick=newGame;
+newGame();
+</script></body></html> [end of text]
+
+

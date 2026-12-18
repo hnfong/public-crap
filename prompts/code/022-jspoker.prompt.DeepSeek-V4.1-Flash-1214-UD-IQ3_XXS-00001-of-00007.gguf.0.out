@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><head><style>
+body{font-family:monospace;background:#0a3d0a;color:#fff;text-align:center;padding:20px}
+.card{display:inline-block;width:60px;height:90px;background:#fff;color:#000;border-radius:6px;margin:4px;padding:8px;box-sizing:border-box;font-size:20px;font-weight:bold;vertical-align:top}
+.red{color:#c00}
+button{font-size:16px;padding:8px 16px;margin:8px;cursor:pointer}
+#msg{min-height:24px;margin:12px}
+</style></head><body>
+<h2>Video Poker</h2>
+<div id="hand"></div>
+<div id="msg"></div>
+<button id="deal">Deal</button>
+<button id="draw" disabled>Draw</button>
+<div id="credits">Credits: 100</div>
+<script>
+const SUITS=['♠','♥','♦','♣'],RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+let deck=[],hand=[],held=[],credits=100,phase='idle';
+const $=id=>document.getElementById(id);
+function newDeck(){deck=[];for(let s of SUITS)for(let r of RANKS)deck.push({r,s});for(let i=deck.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}
+function render(){let h='';for(let i=0;i<5;i++){let c=hand[i];if(!c){h+='<div class="card"></div>';continue}let red=c.s==='♥'||c.s==='♦';let sel=held[i]?'border:3px solid #ff0;':'';h+=`<div class="card ${red?'red':''}" style="${sel}cursor:pointer" onclick="toggle(${i})">${c.r}<br>${c.s}</div>`}$('hand').innerHTML=h;$('credits').textContent='Credits: '+credits}
+function toggle(i){if(phase!=='draw')return;held[i]=!held[i];render()}
+function deal(){if(credits<1){$('msg').textContent='No credits!';return}credits--;newDeck();hand=deck.splice(0,5);held=[false,false,false,false,false];phase='draw';$('deal').disabled=true;$('draw').disabled=false;$('msg').textContent='Select cards to hold, then Draw.';render()}
+function draw(){for(let i=0;i<5;i++)if(!held[i])hand[i]=deck.pop();phase='idle';$('deal').disabled=false;$('draw').disabled=true;let [name,mult]=evaluate(hand);let win=mult;credits+=win;$('msg').textContent=name+(win?' — You win '+win+' credits!':' — No win.');render()}
+function evaluate(h){let ranks=h.map(c=>RANKS.indexOf(c.r)).sort((a,b)=>a-b);let suits=h.map(c=>c.s);let flush=suits.every(s=>s===suits[0]);let counts={};ranks.forEach(r=>counts[r]=(counts[r]||0)+1);let vals=Object.values(counts).sort((a,b)=>b-a);let straight=false;if(new Set(ranks).size===5){if(ranks[4]-ranks[0]===4)straight=true;if(ranks.join()==='0,1,2,3,12')straight=true}
+if(straight&&flush&&ranks[4]===12)return['Royal Flush',250];if(straight&&flush)return['Straight Flush',50];if(vals[0]===4)return['Four of a Kind',25];if(vals[0]===3&&vals[1]===2)return['Full House',9];if(flush)return['Flush',6];if(straight)return['Straight',4];if(vals[0]===3)return['Three of a Kind',3];if(vals[0]===2&&vals[1]===2)return['Two Pair',2];if(vals[0]===2){let pairRank=Object.keys(counts).find(k=>counts[k]===2);if(+pairRank>=9)return['Jacks or Better',1]}return['Nothing',0]}
+$('deal').onclick=deal;$('draw').onclick=draw;render();
+</script></body></html> [end of text]
+
+

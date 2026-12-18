@@ -1,0 +1,82 @@
+# Probable Output
+
+The command pipeline does the following:
+
+1. `cat wowfanfic.txt` — reads the file
+2. `perl -ne '@a = split(/\s/); foreach (@a) { print $_ . "\n"; }'` — splits each line on whitespace and prints **one token per line**
+3. `sort` — sorts tokens alphabetically
+4. `uniq -c` — collapses duplicates, prefixing each with a count
+5. `sort -n` — sorts numerically by count (ascending)
+6. `tail -n 20` — shows the 20 **most frequent** tokens
+
+So the output is the **20 most frequent whitespace-delimited tokens** in the file, each preceded by its count, sorted by increasing frequency (so the very last line is the single most frequent token).
+
+## What the output will look like
+
+```
+      1 ...
+      1 ...
+      2 ...
+      3 ...
+      ...
+     47 the
+     52 and
+     61 a
+    118 ,
+```
+
+More concretely, you'd see something like:
+
+```
+      3 I
+      3 you
+      4 was
+      4 that
+      5 it
+      5 of
+      6 to
+      7 in
+      8 his
+      9 her
+     12 with
+     15 had
+     18 ,
+     22 .
+     31 a
+     44 and
+     67 the
+    112 ,
+```
+
+(The exact numbers depend on your file, but the *shape* is predictable.)
+
+## Linguistic explanation
+
+This is essentially a **crude tokenizer + frequency count**, and the results reflect basic properties of natural-language text:
+
+### 1. Zipf's Law
+Word frequency in any natural-language corpus follows Zipf's law: the frequency of a word is roughly inversely proportional to its rank. So the top of the list will be dominated by a handful of very common **function words** — `the`, `a`, `and`, `of`, `to`, `in`, `I`, `he`, `she`, `was`, `had` — with counts far above the long tail. The `tail -n 20` after `sort -n` shows exactly this head of the distribution.
+
+### 2. Function words vs. content words
+The most frequent tokens will be **closed-class (function) words** — articles, prepositions, conjunctions, pronouns, auxiliaries — because they carry grammatical rather than lexical meaning and recur constantly. **Open-class (content) words** — nouns, verbs, adjectives specific to your WoW fanfic (e.g., *Thrall*, *Horde*, *shaman*, *Azeroth*) — will appear far less often and mostly won't make the top 20.
+
+### 3. Punctuation as "tokens"
+Because `split(/\s/)` splits only on whitespace, punctuation **attached to words stays attached** (`"Thrall,"` ≠ `"Thrall"`), and standalone punctuation like `.` and `,` becomes its own token. Since sentence-final periods and commas are extremely common in prose, `.` and `,` will rank very high — often near the top. This is an artifact of the naive tokenizer, not a linguistic fact, but it's a predictable one.
+
+### 4. Case sensitivity
+`sort` and `uniq` are case-sensitive, so `The` and `the`, `I` and `i`, `Thrall` and `thrall` are counted separately. This splits the frequency of common words and slightly flattens the top of the distribution — a well-known issue in naive corpus analysis (hence the standard practice of lowercasing before counting).
+
+### 5. No stemming/lemmatization
+`run`, `runs`, `running`, `ran` are all separate tokens. This means inflected forms of the same lexeme get split across the list, so the true "most frequent word" (in the lemma sense) may be under-counted relative to a lemmatized analysis.
+
+### 6. Whitespace splitting and empty tokens
+`split(/\s/)` on a line with leading whitespace produces an empty string as the first element, which prints as a blank line. Those blank lines get counted by `uniq -c` too, so you may see a line like `     87 ` (count followed by nothing) representing blank/whitespace tokens. This is a tokenizer artifact, not a linguistic unit.
+
+### 7. Genre effect
+Because it's **fan fiction**, you'd expect the top content words (if any cracked the top 20) to reflect the fandom — character names, faction names, spell/class terms — and dialogue-heavy prose would push pronouns (`I`, `you`, `he`, `she`) and quotatives (`said`) higher than in, say, a technical document.
+
+## Bottom line
+
+The probable output is a 20-line table of the most frequent whitespace-delimited strings in `wowfanfic.txt`, sorted ascending by count, dominated by English function words (`the`, `and`, `a`, `of`, `to`, `I`, `he`, `she`, `was`, `had`, …) plus standalone punctuation (`.`, `,`), with counts consistent with Zipf's law. Case-sensitivity, lack of lemmatization, and punctuation-as-token are the main ways this naive pipeline distorts a true linguistic frequency analysis. [end of text]
+
+

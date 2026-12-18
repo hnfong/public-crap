@@ -1,0 +1,62 @@
+# Q1
+
+```python
+x = 0.0
+while x < math.inf:
+    x += 1.0
+print(x)
+```
+
+**This program never terminates.** It does not produce any output.
+
+The reason: once `x` reaches `2**53` (≈ 9.007×10¹⁵), the spacing between consecutive IEEE 754 double-precision floats is 2.0, not 1.0. Adding `1.0` to `2**53` rounds back to `2**53` (round-to-nearest-even), so `x` gets stuck at `2**53` forever. Since `2**53 < math.inf`, the loop condition stays true and the program hangs.
+
+(Even before that, the loop would take ~9×10¹⁵ iterations — practically infinite — but the *mathematical* reason it never terminates is the fixed point at `2**53`.)
+
+# Q2
+
+```python
+x = 1.0
+while x < math.inf:
+    x = x * 1.001
+print(x)
+```
+
+**This program also never terminates** — same outcome as Q1, but for a different reason.
+
+Multiplying by `1.001` grows `x` exponentially, and it will eventually overflow to `+inf`. But the loop condition is `x < math.inf`, and `inf < inf` is **False**... wait — let's check carefully.
+
+When `x` overflows, it becomes `+inf`. Then the condition `x < math.inf` evaluates `inf < inf`, which is `False`, so the loop **exits** and prints `inf`.
+
+So the eventual output is:
+
+```
+inf
+```
+
+**Yes, it is different from Q1.** Q1 hangs forever (fixed point at `2**53`); Q2 terminates and prints `inf` (overflow to infinity, then loop exits because `inf < inf` is False).
+
+# Q3
+
+```python
+x = 0.0
+inc = float(input("Enter a number"))
+while x < math.inf:
+    x += inc
+print("Done")
+```
+
+**Yes, there are inputs that lead to "Done".** The loop terminates when `x` becomes `+inf` (since `inf < inf` is False) or when `x` becomes `NaN` (since `NaN < inf` is False).
+
+Examples:
+
+1. **`inc = 1e308`** — after two additions, `x` overflows to `inf`, loop exits, prints "Done".
+2. **`inc = float('inf')`** — after one addition, `x = inf`, loop exits, prints "Done".
+3. **`inc = float('nan')`** — after one addition, `x = nan`, `nan < inf` is False, loop exits, prints "Done".
+4. **`inc = 1e16`** — large enough that `x` reaches `inf` in a manageable number of steps (about 10¹⁴ steps... actually too many; better to use larger values). Let me pick a cleaner one: **`inc = 1.8e308`** — overflows on the first addition.
+
+So at least these work: `inf`, `nan`, `1e308`, `1.8e308`.
+
+**Note:** `inc = 0.0` does *not* work (infinite loop, `x` stays 0). `inc = 1.0` does *not* work (stuck at `2**53`, as in Q1). Negative finite `inc` does not work (`x` goes negative and stays `< inf` forever). [end of text]
+
+

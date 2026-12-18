@@ -1,0 +1,53 @@
+# High-Level Explanation
+
+This file is the **parsing and formatting engine for a Cantonese dictionary project** (the "zidin" / 字典 project). It defines how dictionary entries are read from a text format, validated, stored in memory, and rendered back out as text, JSON, or HTML.
+
+## What it does, conceptually
+
+A dictionary entry in this project is written in a compact, human-editable text format that looks roughly like:
+
+```
+(詞性:名詞)(標籤:潮語) 解釋文字
+<eg>
+例句 (jyutping pronunciation)
+```
+
+This file is responsible for **turning that text into structured data and back again**. Specifically, it handles:
+
+### 1. Parsing dictionary entries
+It reads a raw string representing a dictionary entry and breaks it into its components:
+- **Tags** — metadata like part of speech (`pos`), labels (`label`), synonyms (`sim`), antonyms (`ant`), references (`ref`), and images (`img`). Tags can be written in Chinese or English aliases (e.g. `詞性` or `pos`), and the parser normalizes them.
+- **Explanations** — the main definition text, which may exist in multiple languages (Cantonese, English, Mandarin, etc.), each prefixed with a language code.
+- **Examples** — sample sentences, also multilingual, optionally annotated with Jyutping romanization.
+- **Phrases vs. sentences** — it tries to distinguish short "combo phrases" from full example sentences.
+
+### 2. Validating entries
+It checks that required tags (at minimum, part of speech) are present, that tag values are legal (e.g. valid part-of-speech names, valid URLs for references/images), and that language codes are well-formed. Invalid entries can either raise errors or silently degrade into a "stub" (raw text with no parsed structure), depending on the caller's needs.
+
+### 3. Serializing back to text
+Each parsed object can be turned back into the canonical text format — useful for round-tripping edits, normalizing user input, or storing entries.
+
+### 4. Producing JSON
+Entries can be exported as JSON-friendly structures (lists and dicts of strings), for use by APIs or frontends.
+
+### 5. Rendering to HTML
+Explanations and examples can be rendered as HTML for display on a website. This includes:
+- Escaping text safely.
+- Turning `#word` references into clickable links to other dictionary entries (only if those entries exist).
+- Rendering Jyutping pronunciation as **ruby text** (furigana-style annotations above Chinese characters).
+- Picking the explanation in the user's current language, if available.
+- Truncating long text at a sensible boundary.
+
+### 6. Quality-checking entries
+There's a "check problems" routine that performs best-effort automated checks on an entry: verifying that example pronunciations match known character readings, running English example text through an external grammar-checking service, and flagging entries marked as GPT-generated.
+
+## Who uses it
+
+This module is the **shared vocabulary layer** of the dictionary project. Other parts of the codebase (models, views, admin tools, importers) rely on it to:
+- Interpret what a user typed into an edit form.
+- Store and retrieve entries in a consistent structured form.
+- Display entries on the website with proper formatting, links, and pronunciation guides.
+
+In short: **it's the "language" of the dictionary — the rules for how an entry is written, what it means, and how it should look when shown to a reader.** [end of text]
+
+

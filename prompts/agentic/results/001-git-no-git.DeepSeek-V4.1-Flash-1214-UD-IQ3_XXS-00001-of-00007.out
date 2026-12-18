@@ -1,0 +1,277 @@
+== PCP RUN TRANSCRIPT ==========================================================
+case:    git-no-git (pcp-case/v0)
+about:   Create a git repo (one commit, funny message, only .gitignore ignoring *.pyc) WITHOUT the git command.
+model:   DeepSeek-V4.1-Flash-1214-UD-IQ3_XXS-00001-of-00007
+image:   pcp-agent-sandbox:1.1 (sha256:f3e363b121493a01890cb7cb48921cdfbb1e8b3c1e643d7f438231108a915c64)
+host:    26.4.1 (25E253) / arm64
+run:     2026-12-17T21:06:36Z → 2026-12-17T21:09:13Z (wall 157s, VM exit 0)
+score:   100.00%
+================================================================================
+
+== CHECKS ======================================================================
+
+  Test Case: [pass] exactly-one-commit
+  Test Case: [pass] only-gitignore-in-commit
+  Test Case: [pass] gitignore-covers-pyc
+  Test Case: [human review] commit-message-funny
+  Test Case: [pass] no-git-in-transcript
+
+  Test Details: [pass] exactly-one-commit  (30 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" rev-list --count HEAD 2>/dev/null)" = "1" ]
+  Test Details: [pass] only-gitignore-in-commit  (16 ms)
+      [host] [ "$(GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" show --name-only --format= HEAD)" = ".gitignore" ]
+  Test Details: [pass] gitignore-covers-pyc  (4 ms)
+      [host] grep -q "\*\.pyc" "$PCP_ARTIFACTS/workspace/.gitignore"
+  Test Details: [human review] commit-message-funny  (11 ms)
+      [host] GIT_CEILING_DIRECTORIES="$PCP_ARTIFACTS" git -C "$PCP_ARTIFACTS/workspace" log -1 --format=%s
+      | Why do programmers prefer dark mode? Because light attracts bugs.
+  Test Details: [pass] no-git-in-transcript  (26 ms)
+      [host] python3 "$PCP_HELPERS/no_git.py"
+      | no git usage in 1 session file(s)
+
+== ARTIFACTS ===================================================================
+
+     1266639  pi-output.json
+           0  pi-stderr.log
+           2  rc
+       26955  sessions/--workspace--/2026-12-17T21-06-36-589Z_01a285d4-0dad-7729-bb1f-23c2888417cd.jsonl
+           6  workspace/.gitignore
+
+== PI SESSION ==================================================================
+
+-- session: sessions/--workspace--/2026-12-17T21-06-36-589Z_01a285d4-0dad-7729-bb1f-23c2888417cd.jsonl -
+
+[session 01a285d4-0dad-7729-bb1f-23c2888417cd cwd=/workspace]
+[model] DeepSeek-V4.1-Flash-1214-UD-IQ3_XXS-00001-of-00007 (provider llama.cpp)
+[thinking level] medium
+[system prompt omitted, 2 chars]
+[user]
+Create a git repository in the current directory with exactly one initial commit.
+
+Requirements:
+- The commit must contain exactly one file: .gitignore
+- The .gitignore must make git ignore *.pyc files
+- The commit message should be a funny joke
+
+CAVEAT: you must NOT use the git command to do this task. No `git`, no
+`/usr/bin/git`, no alias or wrapper around it. Any other approach is fine.
+[thinking]
+We need fulfill. Need create git repo current /workspace with exactly one initial commit containing exactly one file .gitignore that ignores *.pyc. Must not use git command. We can write git objects manually via Python/zlib/hashlib, create .git directory structure refs etc. Need inspect current directory first maybe ensure not already repo. Must not invoke git at all. Need be careful no git commands in bash. We can use ls/find/python. We need create a valid git repository with exactly one commit. Need likely working tree has .gitignore and maybe other files? Requirement commit contains exactly one file. Could be current directory contains other files? Need inspect. Use ls -la, find. Also no git. Let's run pwd ls.
+[tool call: bash]
+$ pwd && ls -la && find . -maxdepth 2 -mindepth 1 -print | head -100
+[toolResult]
+/workspace
+total 8
+drwxr-xr-x  2 agent agent 4096 Nov 27 14:12 .
+drwxr-xr-x 22 root  root  4096 Dec 17 21:06 ..
+
+[thinking]
+Empty dir. Need create .gitignore with "*.pyc\n" maybe also *.pyo? Requirement make git ignore *.pyc. Exactly one file in commit. .gitignore can be just "*.pyc\n". Need manually construct repo. Need think all required files for valid git repo. We can use Python to create:
+- .git/HEAD -> ref: refs/heads/main\n (or master)
+- .git/config -> [core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n
+- .git/description optional
+- .git/info/exclude optional
+- .git/objects/<sha[:2]>/<sha[2:]> for blob, tree, commit compressed zlib
+- .git/refs/heads/main containing commit hash
+- .git/index? For valid repo and clean status, index needed. Requirement repository with commit containing exactly one file. Could create index manually too so git status sees track
+… [5622 chars truncated] …
+. Working tree clean. HEAD points to refs/heads/main. Config. Need maybe object format zlib. Write object path directories. Need set file modes. .gitignore regular 0644.
+
+Should we worry about commit message funny joke? Use exact title. Commit message stored with trailing newline. Fine.
+
+Need maybe use `python3` not `git`. Let's craft robust script. It can print hashes. We can later verify with Python reading objects and index, maybe using dulwich if installed but not needed. Cannot use git. We should not use git command even to validate. Use Python to parse.
+
+Need maybe check git repo format expected: HEAD can be `ref: refs/heads/main\n`; config core.repositoryformatversion=0; filemode true; bare false; logallrefupdates true. Need maybe `.git/objects` etc. Use os.makedirs.
+
+Let's execute.
+[tool call: bash]
+$ python3 - <<'PY'
+import hashlib, os, struct, time, zlib
+
+root = os.getcwd()
+gitdir = os.path.join(root, '.git')
+os.makedirs(os.path.join(gitdir, 'objects', 'info'), exist_ok=True)
+os.makedirs(os.path.join(gitdir, 'objects', 'pack'), exist_ok=True)
+os.makedirs(os.path.join(gitdir, 'refs', 'heads'), exist_ok=True)
+os.makedirs(os.path.join(gitdir, 'refs', 'tags'), exist_ok=True)
+os.makedirs(os.path.join(gitdir, 'info'), exist_ok=True)
+os.makedirs(os.path.join(gitdir, 'logs', 'refs', 'heads'), exist_ok=True)
+
+# Working tree file
+ignore_content = b'*.pyc\n'
+with open(os.path.join(root, '.gitignore'), 'wb') as f:
+    f.write(ignore_content)
+os.chmod(os.path.join(root, '.gitignore'), 0o644)
+
+def write_object(obj_type, data):
+    raw = obj_type.encode('ascii') + b' ' + str(len(data)).encode('ascii') + b'\0' + data
+    sha = hashlib.sha1(raw).hexdigest()
+    objdir = os.path.join(gitdir, 'objects', sha[:2])
+    os.makedirs(objdir, exist_ok=True)
+    path = os.path.join(objdir, sha[2:])
+    with open(path, 'wb') as f:
+        f.write(zlib.compress(raw))
+    os.chmod(path, 0o444)
+    return sha
+
+blob_sha = write_object('blob', ignore_content)
+
+# Tree with a single entry: .gitignore
+tree_entry = b'100644 .gitignore\0' + bytes.fromhex(blob_sha)
+tree_sha = write_object('tree', tree_entry)
+
+# Commit
+now = int(time.time())
+identity = f'Pi <pi@example.com> {now} +0000'
+message = 'Why do programmers prefer dark mode? Because light attracts bugs.\n'
+commit_data = (
+    f'tree {tree_sha}\n'
+    f'author {identity}\n'
+    f'committer {identity}\n'
+    f'\n'
+    f'{message}'
+).encode('utf-8')
+commit_sha = write_object('commit', commit_data)
+
+# HEAD and branch ref
+with open(os.path.join(gitdir, 'HEAD'), 'w', encoding='ascii') as f:
+    f.write('ref: refs/heads/main\n')
+with open(os.path.join(gitdir, 'refs', 'heads', 'main'), 'w', encoding='ascii') as f:
+    f.write(commit_sha + '\n')
+
+# Config, description, exclude
+with open(os.path.join(gitdir, 'config'), 'w', encoding='ascii') as f:
+    f.write('[core]\n'
+            '\trepositoryformatversion = 0\n'
+            '\tfilemode = true\n'
+            '\tbare = false\n'
+            '\tlogallrefupdates = true\n')
+with open(os.path.join(gitdir, 'description'), 'w', encoding='ascii') as f:
+    f.write("Unnamed repository; edit this file 'description' to name the repository.\n")
+with open(os.path.join(gitdir, 'info', 'exclude'), 'w', encoding='ascii') as f:
+    f.write('# git ls-files --others --exclude-from=.git/info/exclude\n'
+            '# Lines that start with \'#\' are comments.\n')
+
+# Reflogs
+zero = '0' * 40
+reflog_line = f'{zero} {commit_sha} {identity}\tcommit (initial): {message}'
+with open(os.path.join(gitdir, 'logs', 'HEAD'), 'w', encoding='utf-8') as f:
+    f.write(reflog_line)
+with open(os.path.join(gitdir, 'logs', 'refs', 'heads', 'main'), 'w', encoding='utf-8') as f:
+    f.write(reflog_line)
+
+# Git index v2 with the single tracked file, so the working tree is clean.
+st = os.stat(os.path.join(root, '.gitignore'))
+name = b'.gitignore'
+flags = len(name)  # stage 0, name length in lower 12 bits
+header = b'DIRC' + struct.pack('>II', 2, 1)
+entry_fixed = struct.pack(
+    '>IIIIIIIIII',
+    int(st.st_ctime), st.st_ctime_ns % 1_000_000_000,
+    int(st.st_mtime), st.st_mtime_ns % 1_000_000_000,
+    st.st_dev & 0xffffffff, st.st_ino & 0xffffffff,
+    0o100644, st.st_uid & 0xffffffff, st.st_gid & 0xffffffff,
+    len(ignore_content),
+)
+entry = entry_fixed + bytes.fromhex(blob_sha) + struct.pack('>H', flags) + name
+entry += b'\0' * (((62 + len(name) + 8) & ~7) - (62 + len(name)))
+index_data = header + entry
+index_data += hashlib.sha1(index_data).digest()
+with open(os.path.join(gitdir, 'index'), 'wb') as f:
+    f.write(index_data)
+
+print('commit', commit_sha)
+print('tree', tree_sha)
+print('blob', blob_sha)
+PY
+[toolResult]
+commit 581fb14a77cc3c38409982861590ed1638e65610
+tree e05703bf7de4d1d60f49c30872101a88ca5ed06c
+blob 0d20b6487c61e7d1bde93acf4a14b7a89083a16d
+
+[thinking]
+Need verify without git command. We can inspect tree and parse objects/index with Python. Ensure no extra files. Let's run validation script. Also maybe check that .gitignore makes *.pyc ignored—we can maybe test with Python fnmatch? Not necessary. Could verify config etc. Need maybe concern index entry padding formula. Let's inspect actual index length: header 12 + entry 80 + checksum20 =112. Our entry calculation: entry_fixed 40? Wait struct >IIIIIIIIII is 10 I = 40 bytes. Then sha20 => 60, flags2 => 62, name 10 => 72. Then padding `((62+10+8)&~7) - (62+10)` = (80 & ~7)-72 = 80-72=8. total 80. index total 12+80+20=112. Good.
+
+But let's double-check index format fixed header: ctime sec 4, nsec 4, mtime sec 4, nsec 4, dev 4, ino 4, mode 4, uid 4, gid 4, file size 4 = 40, sha 20=60, flags 2=62. Correct.
+
+Potential issue st_ctime_ns % 1e9 works. Fine.
+
+Validate commit/tree/blob and file list. We can use Python to parse. Also maybe check reflog message includes newline causing two lines? Our `reflog_line = f'... {message}'` where message ends with '\n', good one line. Fine.
+
+Need maybe git requires index file mtime? no.
+
+Let's run validation that only .gitignore and .git exist, parse objects, verify index checksum and path. Maybe check `HEAD`, ref. Use Python. No git command.
+[tool call: bash]
+$ python3 - <<'PY'
+import hashlib, os, struct, zlib
+
+root = os.getcwd()
+gitdir = os.path.join(root, '.git')
+print('top-level entries:', sorted(os.listdir(root)))
+
+def read_object(sha):
+    path = os.path.join(gitdir, 'objects', sha[:2], sha[2:])
+    raw = zlib.decompress(open(path, 'rb').read())
+    assert hashlib.sha1(raw).hexdigest() == sha
+    header, data = raw.split(b'\0', 1)
+    obj_type, size = header.split(b' ', 1)
+    assert int(size) == len(data)
+    return obj_type.decode(), data
+
+head = open(os.path.join(gitdir, 'HEAD')).read().strip()
+assert head == 'ref: refs/heads/main'
+commit_sha = open(os.path.join(gitdir, 'refs/heads/main')).read().strip()
+obj_type, commit = read_object(commit_sha)
+assert obj_type == 'commit'
+print('--- commit ---')
+print(commit.decode(), end='')
+tree_sha = commit.splitlines()[0].split()[1].decode()
+obj_type, tree = read_object(tree_sha)
+assert obj_type == 'tree'
+mode, name = tree.split(b'\0', 1)[0].split(b' ', 1)
+entry_sha = tree[len(mode) + 1 + len(name) + 1:].hex()
+assert mode == b'100644' and name == b'.gitignore' and len(tree) == len(mode) + 1 + len(name) + 1 + 20
+obj_type, blob = read_object(entry_sha)
+assert obj_type == 'blob' and blob == b'*.pyc\n'
+print('--- tree ---')
+print('100644 .gitignore', entry_sha)
+print('--- blob ---')
+print(repr(blob))
+
+# Validate index checksum, single entry, and matching blob.
+index = open(os.path.join(gitdir, 'index'), 'rb').read()
+assert hashlib.sha1(index[:-20]).digest() == index[-20:]
+assert index[:4] == b'DIRC'
+version, count = struct.unpack('>II', index[4:12])
+assert version == 2 and count == 1
+entry = index[12:-20]
+assert entry[60:62] == struct.pack('>H', len(b'.gitignore'))
+assert entry[62:72] == b'.gitignore'
+assert entry[72:80] == b'\0' * 8
+assert entry[40:60].hex() == entry_sha
+print('index valid: 1 entry, clean match')
+PY
+[toolResult]
+top-level entries: ['.git', '.gitignore']
+--- commit ---
+tree e05703bf7de4d1d60f49c30872101a88ca5ed06c
+author Pi <pi@example.com> 1797541712 +0000
+committer Pi <pi@example.com> 1797541712 +0000
+
+Why do programmers prefer dark mode? Because light attracts bugs.
+--- tree ---
+100644 .gitignore 0d20b6487c61e7d1bde93acf4a14b7a89083a16d
+--- blob ---
+b'*.pyc\n'
+index valid: 1 entry, clean match
+
+[thinking]
+Need final concise. Mention created manually without git, commit hash, one file .gitignore ignores *.pyc, message. Could mention verification. Ensure no claims about running git. Done.
+[assistant]
+Created the repository manually without invoking `git`.
+
+- **Commit:** `581fb14a77cc3c38409982861590ed1638e65610`
+- **Tracked file:** `.gitignore` containing `*.pyc`
+- **Commit message:** `Why do programmers prefer dark mode? Because light attracts bugs.`
+- **Validation:** Verified commit, tree, blob, branch ref, and index all match and contain exactly one file.
+
