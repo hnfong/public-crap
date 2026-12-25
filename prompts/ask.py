@@ -82,6 +82,9 @@ class Preset:
     def override_model(self):
         return None
 
+    def set_model(self, m):
+        pass
+
 class EmptyPreset(Preset):
     def __init__(self, user_prompt, context):
         super().__init__(user_prompt)
@@ -861,6 +864,12 @@ def mixer(clz1, clz2):
     return MixedClass
 
 NAME_MATCH_OVERRIDE = [
+    ("gemma-2", Gemma2Mixin),
+    ("GLM-4.5", GLM45TemplateMixin),
+    ]
+
+
+OBSOLETE_NAME_MATCH_OVERRIDE = [
     # More specific first
     ("Nemotron-Research-Reasoning-Qwen", NemotronQwen3Reasoning),
     ("phi-4-reasoning", Phi4ReasoningTemplateMixin),
@@ -880,7 +889,6 @@ NAME_MATCH_OVERRIDE = [
 
     ("GLM-5.3", GLMNoThinkTemplateMixin),
     ("GLM-5.2", GLMNoThinkTemplateMixin),
-    ("GLM-4.5", GLM45TemplateMixin),
     ("GLM-4.7", GLM47TemplateMixin),
     ("gpt-oss", GPTOSSTemplateMixin),
     ("Nemotron-3-", ChatMLTemplateMixin),
@@ -919,7 +927,6 @@ NAME_MATCH_OVERRIDE = [
     ("calme-3.2-instruct", ChatMLTemplateMixin),
     ("dolphin", ChatMLTemplateMixin),
     ("gemma-4", Gemma4Mixin),
-    ("gemma-2", Gemma2Mixin),
     ("gemma-3", Gemma3Mixin),
     ("glm-4", GLMTemplateMixin),
     ("GLM-5", GLMTemplateMixin),
@@ -1185,52 +1192,41 @@ if __name__ == "__main__":
         assert_count += 1
         assert assert_count == 1, "We need to refactor this so that we don't iterate on the model since we actually don't need to"
 
-        if overrideTemplateMixIn is None:
-            for model_substring, tm in NAME_MATCH_OVERRIDE:
-                if model_substring.lower() in model.lower():
-                    overrideTemplateMixIn = tm
-                    break
-            else:
-                if overrideTemplateMixIn is None:
-                    if opts.get('-T') == 'REQUIRED':
-                        print(f"No appropriate template found for {model}, exiting with error")
-                        sys.exit(1)
-                    else:
-                        print(f"Warning: No template found for {model}, using ChatMLTemplateMixin as a fallback")
-                        overrideTemplateMixIn = ChatMLTemplateMixin
-
-        class CurrentPromptTemplate(overrideTemplateMixIn, preset):
+        class GgufTemplateMixin(ChatMLTemplateMixin):
             model = None
 
             def set_model(self, m):
                 self.model = m
 
-            def get_or_compute_templated_prompt(self):
-                if '-J' in opts:
-                    sys.stderr.write("Note: using old hardcoded templated prompt...\n")
-                    return self.templated_prompt()
+            def templated_prompt(self):
                 assert self.model is not None
                 if not self.model.endswith(".gguf"):
-                    sys.stderr.write("Note: using old hardcoded templated prompt...\n")
-                    return self.templated_prompt()
+                    print(f"No appropriate template found for {model}, falling back to ChatML")
+                    sys.exit(1)
+                    return super().templated_prompt()
 
-                cache_key = "\0".join([self.model, self.system_message()])
-                if got := gguf_info_cache.get(cache_key):
-                    return got
+                cache_key = "\0".join([self.model])
+                header = gguf_info_cache.get(cache_key)
 
+                if header is None:
+                    import gguf_info
+                    header = gguf_info.read_header(model, verbose=False)
+                    gguf_info_cache[cache_key] = header
 
-                import gguf_info
-                header = gguf_info.read_header(model, verbose=False)
                 # print(header.chat_template)
 
                 if not header.chat_template:
-                    sys.stderr.write("Note: using old hardcoded templated prompt...\n")
-                    return self.templated_prompt()
+                    if opts.get('-T') == 'REQUIRED':
+                        print(f"No appropriate template found for {model}, exiting with error")
+                        sys.exit(1)
+                    print(f"No appropriate template found for {model}, falling back to ChatML")
+                    return super().templated_prompt()
 
                 import datetime
                 def strftime_now(fmt="%Y-%m-%d %H:%M"):
                     return datetime.datetime.now().strftime(fmt)
                 def raise_exception(e):
+                    print(header.chat_template)
                     raise Exception(e)
                 messages = [
                     {"role": "system", "content": str(cp.system_message())},
@@ -1251,15 +1247,28 @@ if __name__ == "__main__":
                 if "enable_thinking" in header.chat_template:
                     extra["enable_thinking"] = False
                 elif "reasoning_effort" in header.chat_template:
-                    extra["reasoning_effort"] = "low"
+                    if 'hy4' in self.model.lower():
+                        extra["reasoning_effort"] = "no_think"  # Model specific quirks
+                    else:
+                        extra["reasoning_effort"] = "low"
                 elif "reasoning_strength" in header.chat_template:
                     extra["reasoning_strength"] = "low"
                 else:
                     extra["enable_thinking"] = False
 
-                result = apply_chat_template(header.chat_template, messages, extra=extra)
-                gguf_info_cache[cache_key] = result
-                return result
+                return apply_chat_template(header.chat_template, messages, extra=extra)
+
+        if overrideTemplateMixIn is None:
+            for model_substring, tm in NAME_MATCH_OVERRIDE:
+                if model_substring.lower() in model.lower():
+                    overrideTemplateMixIn = tm
+                    break
+            else:
+                if overrideTemplateMixIn is None:
+                    overrideTemplateMixIn = GgufTemplateMixin
+
+        class CurrentPromptTemplate(overrideTemplateMixIn, preset):
+            pass
 
         for num_processed, prompt_file in enumerate(prompt_globs or [None,]):
             if num_processed >= int(opts.get("-Z") or 999999):
@@ -1274,32 +1283,15 @@ if __name__ == "__main__":
             if prompt.get("user") is None:
                 continue
 
-            # Create a temporary file for storing the prompt
-            temp_prompt_contents = io.StringIO()
-
             cp = CurrentPromptTemplate(prompt.get("user"), context)
             sys_prompt = prompt.get("system")
             if sys_prompt:
                 cp.set_system_message(sys_prompt)
 
             cp.set_model(model)
-            templated_prompt = cp.get_or_compute_templated_prompt()
 
-            temp_prompt_contents.write(templated_prompt)
-            # Try to fix an apparent llama.cpp bug where it chops off the last newline
-            if templated_prompt[-1] == "\n":
-                temp_prompt_contents.write("\n")
-            if extra := opts.get("-X"):
-                # Extra prompt as prefix of assistant output
-                temp_prompt_contents.write(extra)
-                if extra[-1] != "\n":
-                    temp_prompt_contents.write("\n")
-            if verbosity >= 2:
-                print(temp_prompt_contents.getvalue())
-
+            written_temp_prompt_file = False
             with tempfile.NamedTemporaryFile(mode="w", delete=('-k' not in opts)) as temp_prompt_file:
-                temp_prompt_file.write(temp_prompt_contents.getvalue())
-                temp_prompt_file.flush()
                 for infer_round in range(int(opts.get("-n") or 1)):
                     out_file = opts.get("-o")
                     if '-m' not in opts: # allow overriding the model if the user did not specify it.
@@ -1321,6 +1313,25 @@ if __name__ == "__main__":
                         if os.path.exists(out_file) and "-D" not in opts:
                             print(f"Skipping {out_file} as it already exists")
                             continue
+
+                    if not written_temp_prompt_file:
+                        # Create a temporary file for storing the prompt
+                        templated_prompt = cp.templated_prompt()
+                        temp_prompt_contents = io.StringIO()
+                        temp_prompt_contents.write(templated_prompt)
+                        # Try to fix an apparent llama.cpp bug where it chops off the last newline
+                        if templated_prompt[-1] == "\n":
+                            temp_prompt_contents.write("\n")
+                        if extra := opts.get("-X"):
+                            # Extra prompt as prefix of assistant output
+                            temp_prompt_contents.write(extra)
+                            if extra[-1] != "\n":
+                                temp_prompt_contents.write("\n")
+                        if verbosity >= 2:
+                            print(temp_prompt_contents.getvalue())
+                        temp_prompt_file.write(temp_prompt_contents.getvalue())
+                        temp_prompt_file.flush()
+                        written_temp_prompt_file = True
 
                     this_cmd = generate_options(opts, cp, prompt, model, temp_prompt_file.name)
 
