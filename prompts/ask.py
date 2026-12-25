@@ -1168,6 +1168,8 @@ if __name__ == "__main__":
         overrideTemplateMixIn = QwenFimMixin
     cmd_args = []
 
+    gguf_info_cache = {}
+
     class ModelPlaceholder:
         pass
 
@@ -1198,8 +1200,66 @@ if __name__ == "__main__":
                         overrideTemplateMixIn = ChatMLTemplateMixin
 
         class CurrentPromptTemplate(overrideTemplateMixIn, preset):
-            def get_model_path():
-                return model
+            model = None
+
+            def set_model(self, m):
+                self.model = m
+
+            def get_or_compute_templated_prompt(self):
+                if '-J' in opts:
+                    sys.stderr.write("Note: using old hardcoded templated prompt...\n")
+                    return self.templated_prompt()
+                assert self.model is not None
+                if not self.model.endswith(".gguf"):
+                    sys.stderr.write("Note: using old hardcoded templated prompt...\n")
+                    return self.templated_prompt()
+
+                cache_key = "\0".join([self.model, self.system_message()])
+                if got := gguf_info_cache.get(cache_key):
+                    return got
+
+
+                import gguf_info
+                header = gguf_info.read_header(model, verbose=False)
+                # print(header.chat_template)
+
+                if not header.chat_template:
+                    sys.stderr.write("Note: using old hardcoded templated prompt...\n")
+                    return self.templated_prompt()
+
+                import datetime
+                def strftime_now(fmt="%Y-%m-%d %H:%M"):
+                    return datetime.datetime.now().strftime(fmt)
+                def raise_exception(e):
+                    raise Exception(e)
+                messages = [
+                    {"role": "system", "content": str(cp.system_message())},
+                    {"role": "user", "content": str(cp.prompt())},
+                ]
+
+                # See https://github.com/huggingface/transformers/blob/main/src/transformers/utils/chat_template_utils.py and
+                # also common_chat_template_direct_apply_impl() of llama.cpp
+                extra = {
+                    "bos_token": '', # I think llama.cpp will just add it?
+                    "tools": None,
+                    "add_generation_prompt": True,
+                    "strftime_now": strftime_now,
+                    "raise_exception": raise_exception,
+                }
+
+                # Some templates complain if we define too many of these...
+                if "enable_thinking" in header.chat_template:
+                    extra["enable_thinking"] = False
+                elif "reasoning_effort" in header.chat_template:
+                    extra["reasoning_effort"] = "low"
+                elif "reasoning_strength" in header.chat_template:
+                    extra["reasoning_strength"] = "low"
+                else:
+                    extra["enable_thinking"] = False
+
+                result = apply_chat_template(header.chat_template, messages, extra=extra)
+                gguf_info_cache[cache_key] = result
+                return result
 
         for num_processed, prompt_file in enumerate(prompt_globs or [None,]):
             if num_processed >= int(opts.get("-Z") or 999999):
@@ -1222,51 +1282,8 @@ if __name__ == "__main__":
             if sys_prompt:
                 cp.set_system_message(sys_prompt)
 
-            templated_prompt = None
-
-            if '-J' not in opts:
-                # print("XXX: trying to use built-in jina template instead of hard-coded template")
-                import gguf_info
-                header = gguf_info.read_header(model, verbose=False)
-                # print(header.chat_template)
-
-                if header.chat_template:
-                    import datetime
-                    def strftime_now(fmt="%Y-%m-%d %H:%M"):
-                        return datetime.datetime.now().strftime(fmt)
-                    def raise_exception(e):
-                        raise Exception(e)
-                    messages = [
-                        {"role": "system", "content": str(cp.system_message())},
-                        {"role": "user", "content": str(cp.prompt())},
-                    ]
-
-                    # See https://github.com/huggingface/transformers/blob/main/src/transformers/utils/chat_template_utils.py and
-                    # also common_chat_template_direct_apply_impl() of llama.cpp
-                    extra = {
-                        "bos_token": '', # I think llama.cpp will just add it?
-                        "tools": None,
-                        "add_generation_prompt": True,
-                        "strftime_now": strftime_now,
-                        "raise_exception": raise_exception,
-                    }
-
-                    # Some templates complain if we define too many of these...
-                    if "enable_thinking" in header.chat_template:
-                        extra["enable_thinking"] = False
-                    elif "reasoning_effort" in header.chat_template:
-                        extra["reasoning_effort"] = "low"
-                    elif "reasoning_strength" in header.chat_template:
-                        extra["reasoning_strength"] = "low"
-                    else:
-                        extra["enable_thinking"] = False
-
-                    templated_prompt = apply_chat_template(header.chat_template, messages, extra=extra)
-                    sys.stderr.write(templated_prompt + "\n")
-
-            if not templated_prompt:
-                sys.stderr.write("Note: using old hardcoded templated prompt...\n")
-                templated_prompt = cp.templated_prompt()
+            cp.set_model(model)
+            templated_prompt = cp.get_or_compute_templated_prompt()
 
             temp_prompt_contents.write(templated_prompt)
             # Try to fix an apparent llama.cpp bug where it chops off the last newline
