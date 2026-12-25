@@ -1,0 +1,79 @@
+ to=self<|message|>Write JS game browser, solitaire twist, vanilla, concise, HTML first line <!DOCTYPE html><html>
+
+Need playable. Make solitaire variant: maybe "Dragon Solitaire"? Simpler: Klondike but with twist: foundations can be built down? Or draw 3? Need concise.
+
+Implement basic Klondike with drag? Click to select/move simpler. Use click select, click destination. Auto move to foundation double click.
+
+Keep code compact, minimal indentation.
+
+Design: 7 tableau piles, 4 foundations, stock, waste. Draw 1. Build tableau alternating color descending, foundation ascending suit. Win check.
+
+Implement rendering via divs.
+
+Keep tokens low but functional.
+
+Use single line functions where possible.
+
+<|start|>assistant to=user<|message|><!DOCTYPE html><html><head><meta charset="utf-8"><title>Reverse Klondike</title><style>
+body{margin:0;background:#1a5c2e;color:#fff;font-family:Arial,sans-serif;text-align:center;user-select:none}
+h1{margin:8px;font-size:22px}h1 span{color:#ffd700}
+#bar{margin:6px}button{padding:6px 14px;border-radius:6px;border:0;background:#ffd700;font-weight:bold;cursor:pointer}
+#msg{height:20px;color:#ffe98a}
+#board{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px}
+.pile{width:90px;min-height:120px;position:relative}
+.slot{width:90px;height:120px;border:2px dashed rgba(255,255,255,.4);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;color:rgba(255,255,255,.5);background:rgba(0,0,0,.15)}
+.card{width:90px;height:120px;background:#fff;color:#111;border-radius:8px;border:1px solid #999;position:absolute;left:0;box-shadow:0 2px 4px rgba(0,0,0,.4);display:flex;flex-direction:column;justify-content:space-between;padding:5px;box-sizing:border-box;cursor:pointer;font-weight:bold;text-align:left}
+.card.red{color:#c00}.card.down{background:repeating-linear-gradient(45deg,#b91c1c,#b91c1c 8px,#991b1b 8px,#991b1b 16px);color:transparent;align-items:center;justify-content:center;font-size:40px}
+.card.sel{outline:4px solid #ffd700;z-index:99!important}
+.card .r{font-size:22px}.card .s{font-size:20px;align-self:center}.card .b{font-size:22px;align-self:flex-end;transform:rotate(180deg)}
+#stock,#waste{cursor:pointer}
+</style></head><body>
+<h1>🃏 REVERSE <span>KLONDIKE</span> 🐉</h1>
+<div id="bar"><button onclick="init()">↻ New Game</button> <button onclick="undo()">↩ Undo</button> <span id="msg"></span></div>
+<div id="board"></div>
+<script>
+const S=['♠','♥','♦','♣'],R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+let deck,stock,waste,tab,found,sel=null,hist=[];
+const $=id=>document.getElementById(id);
+const red=c=>c.s%2==1, val=c=>c.v;
+function init(){deck=[];for(let s=0;s<4;s++)for(let v=1;v<=13;v++)deck.push({s,v});
+for(let i=deck.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+stock=deck.slice();tab=Array.from({length:7},(_,i)=>stock.splice(0,i+1).map((c,k)=>({...c,up:k==i})));
+found=[[],[],[],[]];waste=[];sel=null;hist=[];msg('Draw from stock. Build tableau DOWN alternating colors. Foundations go UP — but only by 2s! (A,3,5… or 2,4,6…)');render()}
+function msg(t){$('msg').textContent=t}
+function save(){hist.push(JSON.stringify({stock,waste,tab,found}))}
+function undo(){if(!hist.length)return;let h=JSON.parse(hist.pop());stock=h.stock;waste=h.waste;tab=h.tab;found=h.found;sel=null;render()}
+function canTab(c,p){if(!p.length)return c.v==13;let t=p[p.length-1];return t.up&&red(c)!=red(t)&&c.v==t.v-1}
+function canFound(c,p){if(!p.length)return c.v==1||c.v==2;let t=p[p.length-1];return c.s==t.s&&c.v==t.v+2}
+function draw(){if(!stock.length){if(!waste.length)return;save();stock=waste.reverse();waste=[];msg('Recycled waste.');render();return}
+save();waste.push(stock.pop());sel=null;render()}
+function clickPile(type,i,idx){
+if(type=='stock')return draw();
+if(type=='waste'){if(!waste.length)return;let c=waste[waste.length-1];
+if(!sel){sel={type,i,idx:waste.length-1};render()}else tryMove(c,type,i);return}
+if(type=='found'){if(!sel)return;let c=getSel();if(canFound(c,found[i])){save();removeSel();found[i].push(c);sel=null;check();render()}else msg('Foundation: same suit, +2 only!');return}
+let p=tab[i];
+if(!sel){if(idx!=null&&p[idx].up){sel={type,i,idx};render()}return}
+if(sel.type=='tab'&&sel.i==i&&sel.idx==idx){sel=null;render();return}
+let c=getSel();if(canTab(c,p)){save();let mv=removeSel();tab[i].push(...mv);sel=null;render()}else msg('Tableau: descending, alternate colors.')}
+function getSel(){return sel.type=='waste'?waste[sel.idx]:tab[sel.i][sel.idx]}
+function removeSel(){let mv;if(sel.type=='waste')mv=[waste.pop()];else mv=tab[sel.i].splice(sel.idx);let p=tab[sel.i];if(p.length&&!p[p.length-1].up)p[p.length-1].up=true;return mv}
+function tryMove(c,type,i){if(type=='found'&&canFound(c,found[i])){save();removeSel();found[i].push(c);sel=null;check();render()}else if(type=='tab'&&canTab(c,tab[i])){save();let mv=removeSel();tab[i].push(...mv);sel=null;render()}else msg('Invalid move!')}
+function dbl(type,i){let p=type=='found'?found[i]:tab[i];if(!p.length)return;let c=p[p.length-1];if(type=='waste')c=waste[waste.length-1];
+let f=found.findIndex(x=>canFound(c,x));if(f<0)return msg('Cannot go to foundation (+2 rule!)');save();
+if(type=='waste')waste.pop();else p.pop();if(type=='tab'&&p.length&&!p[p.length-1].up)p[p.length-1].up=true;found[f].push(c);check();render()}
+function check(){if(found.every(p=>p.length==7))msg('🏆 YOU WIN! The dragon bows to you!')}
+function cardHTML(c,top,selId){let cls='card'+(red(c)?' red':'')+(c.up?'':' down');if(selId)cls+=' sel';
+return `<div class="${cls}" style="top:${top}px;z-index:${top}" ${selId?'':''}><span class="r">${c.up?R[c.v-1]+S[c.s]:'🂠'}</span><span class="s">${c.up?S[c.s]:''}</span><span class="b">${c.up?R[c.v-1]+S[c.s]:''}</span></div>`}
+function render(){let b='';
+b+=`<div class="pile"><div class="slot" id="stock" onclick="clickPile('stock')">🂠<br>${stock.length}</div></div>`;
+b+=`<div class="pile"><div class="slot" id="waste" onclick="clickPile('waste')" ondblclick="dbl('waste')">${waste.length?cardHTML({...waste[waste.length-1],up:true},0,sel&&sel.type=='waste'&&sel.idx==waste.length-1):'Waste'}</div></div>`;
+b+=`<div style="width:20px"></div>`;
+found.forEach((p,i)=>{b+=`<div class="pile"><div class="slot" onclick="clickPile('found',${i})" ondblclick="dbl('found',${i})">${p.length?cardHTML({...p[p.length-1],up:true},0):S[i]}</div></div>`});
+b+='<div style="width:100%;height:10px"></div>';
+tab.forEach((p,i)=>{b+=`<div class="pile"><div class="slot">${p.length?'':'K'}</div>`+p.map((c,k)=>`<div onclick="clickPile('tab',${i},${k})" ondblclick="dbl('tab',${i})">${cardHTML(c,k*28,sel&&sel.type=='tab'&&sel.i==i&&sel.idx==k)}</div>`).join('')+'</div>'});
+$('board').innerHTML=b}
+init();
+</script></body></html> [end of text]
+
+
