@@ -34,7 +34,6 @@ __DONE__.test_models/split_ggufs/%.gguf: ~/Downloads/test_models/split_ggufs/%.g
 __DONE__.split_ggufs/%.gguf: ~/Downloads/split_ggufs/%.gguf
 	./ask.py -t 0 -T REQUIRED -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
 
-	# Max 40k context for long models since we're memory starved >:-)
 	if echo $(LONG_CTX_MODELS) | grep -q `basename $<`; then ./ask.py -t 0 -d 10000 -v -p empty -n 1 -f '*/*.longprompt' -o '{f}.{m}.{n}.out' -m $<; fi
 
 	if echo $(AGENTIC_MODELS) | grep -q `basename $<`; then ./agentic/test_model.sh "$<"; fi

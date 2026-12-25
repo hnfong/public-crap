@@ -231,6 +231,7 @@ Computer technology related.
 - https://github.com/jundot/omlx - LLM inference, optimized for your Mac
 - https://github.com/recursive-oss/rec - rec is our custom inference engine for running Recursive's language models locally on your machine. It provides lightning-fast inference for single-session usage.
   - https://huggingface.co/RecursiveSI/flint - Flint is Recursive’s mixture-of-experts language model for coding agents, with 39.8 billion total parameters and approximately 2.5 billion active per token. It is designed to investigate codebases, fix bugs, implement features, and write tests.
+- https://geist-mono-highlight.vercel.app/ - A language-agnostic color font based on Geist Mono and gpu-lexer. Add syntax highlighting to a <textarea> with just CSS. No JavaScript or extra markup required. Built by Shu.
 
 
 #### Json
@@ -529,6 +530,7 @@ Computer technology related.
 - https://www.reddit.com/r/LocalLLaMA/comments/1gjfajq/i_got_laid_off_so_i_have_to_start_applying_to_as/ -- Reads the CV and automatically tries to answer questions in forms.
 - https://github.com/ideaweaver-ai/DeepSeek-Children-Stories-15M-model
   - https://www.reddit.com/r/LocalLLaMA/comments/1lfeein/project_deepseekbased_15mparameter_model_for/
+- https://ruxytrace.com/research/thought-transfer/ ; https://github.com/pioborgelt/thought-transfer ; use a small adapter to feed brain-implant recordings into AI models like Qwen, transcribing silent inner speech
 
 
 
@@ -576,6 +578,7 @@ Computer technology related.
 - https://www.reddit.com/r/LocalLLaMA/comments/1y78fcr/a_52_kb_webassembly_engine_that_runs_qwen352b_in/
 - https://x.com/chiu_hans/status/2129934688076890275 https://x.com/cosmoscharf/status/2130640471596916778 Asked Gemini to burn a 3D model onto Blu-ray.
 - https://github.com/ds-kimi/keytremor - keytremor reads what you type on a MacBook from the laptop's built-in motion sensor.
+- https://bel.belfortlabs.com/about/fhe - Fully Homomorphic Encryption on LLMs
 
 
 

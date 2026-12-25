@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env uv run python
 
 """
 This is a script to interact with llama.cpp models. It is a wrapper around the
@@ -49,9 +49,9 @@ MODELS_PATH = os.environ.get("MODELS_PATH") or os.path.expanduser("~/Downloads/"
 def model_glob(abbr):
     return glob.glob(f"{MODELS_PATH}/*{abbr}*.gguf") or glob.glob(f"{MODELS_PATH}/test_models/split_ggufs/*{abbr}*.gguf") 
 
-DEFAULT_MODEL = "Qwen3.6-35B-A3"
-DEFAULT_CODE_INSTRUCT_MODEL = "Qwen3.6-35B-A3"
-DEFAULT_CODE_GENERATION_MODEL = "Qwen6-Coder-Next"  # FIM
+DEFAULT_MODEL = "Qwen3.8-27B"
+DEFAULT_CODE_INSTRUCT_MODEL = "Qwen3.8-27B"
+DEFAULT_CODE_GENERATION_MODEL = "Qwen3.8-27B" # FIM
 
 # Presets
 
@@ -526,78 +526,6 @@ class LongContextChatMLTemplateMixin(ChatMLTemplateMixin):
     def extra_gguf_options(self):
         return ["-r", "<|im_end|>", "-c", "9216"]
 
-class QwenTemplateMixin(ChatMLTemplateMixin):
-    def system_message(self):
-        # https://www.reddit.com/r/LocalLLaMA/comments/1gpwrq1/how_to_use_qwen25coderinstruct_without/
-        return "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."
-
-class Qwen3InstructTemplateMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""
-<|im_start|>system
-{self.system_message()}<|im_end|>
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-            """.strip() + "\n"
-        else:
-            return f"""
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-            """.strip() + "\n"
-    def system_message(self):
-        # https://www.reddit.com/r/LocalLLaMA/comments/1gpwrq1/how_to_use_qwen25coderinstruct_without/
-        return "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."
-
-class Qwen3ThinkingTemplateMixin(Qwen3InstructTemplateMixin):
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>", "-c", "9216"]
-
-class Qwen35NoThinkingTemplateMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""
-<|im_start|>system
-{self.system_message()}<|im_end|>
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>\n\n</think>
-            """.strip() + "\n\n"
-        else:
-            return f"""
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>\n\n</think>
-            """.strip() + "\n\n"
-    def system_message(self):
-        # https://www.reddit.com/r/LocalLLaMA/comments/1gpwrq1/how_to_use_qwen25coderinstruct_without/
-        return "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."
-
-class Qwen3TemplateMixin:
-    # XXX: added /nothink to disable thinking by default
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""
-<|im_start|>system
-{self.system_message()}<|im_end|>
-<|im_start|>user
-{self.prompt()} /nothink<|im_end|>
-<|im_start|>assistant
-            """.strip() + "\n"
-        else:
-            return f"""
-<|im_start|>user
-{self.prompt()} /nothink<|im_end|>
-<|im_start|>assistant
-            """.strip() + "\n"
-    def system_message(self):
-        # https://www.reddit.com/r/LocalLLaMA/comments/1gpwrq1/how_to_use_qwen25coderinstruct_without/
-        return "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."
-
 class NemotronQwen3Reasoning:
     def templated_prompt(self):
         return f"""<｜User｜>{self.prompt()}<｜Assistant｜><think>"""
@@ -934,17 +862,7 @@ def mixer(clz1, clz2):
 
 NAME_MATCH_OVERRIDE = [
     # More specific first
-    ("Nanbeige", Qwen35NoThinkingTemplateMixin),
-    ("MiMo-V2.6-Distill-Qwen-9B", Qwen35NoThinkingTemplateMixin),
-    ("Nemotron-3.5-Bolt", Qwen35NoThinkingTemplateMixin),
     ("Nemotron-Research-Reasoning-Qwen", NemotronQwen3Reasoning),
-    ("Qwen3-4B-Instruct", Qwen3InstructTemplateMixin),
-    ("Qwen3-30B-A3B-Instruct", Qwen3InstructTemplateMixin),
-    ("Qwen3-30B-A3B-Thinking-2507", Qwen3ThinkingTemplateMixin),
-    ("Qwen3-235B-A22B-Instruct", Qwen3InstructTemplateMixin),
-    ("Qwen3-235B-A22B-Thinking", Qwen3ThinkingTemplateMixin),
-    ("Qwen3-Coder-480B-A35B-Instruct", Qwen3InstructTemplateMixin),
-    ("Qwen3-Coder-30B-A3B-Instruct", Qwen3InstructTemplateMixin),
     ("phi-4-reasoning", Phi4ReasoningTemplateMixin),
     ("OpenBuddy-", OpenBuddyTemplate),
     ("Arcee-SuperNova-v1-", Llama3TemplateMixin),
@@ -959,14 +877,12 @@ NAME_MATCH_OVERRIDE = [
     ("SmolLM3-", ChatMLTemplateMixin),
     ("Seed-", SeedTemplateMixin),
     ("Olmo-", ChatMLTemplateMixin),
-    ("MiniCPM5-15B-A2.5B", Qwen35NoThinkingTemplateMixin),
 
     ("GLM-5.3", GLMNoThinkTemplateMixin),
     ("GLM-5.2", GLMNoThinkTemplateMixin),
     ("GLM-4.5", GLM45TemplateMixin),
     ("GLM-4.7", GLM47TemplateMixin),
     ("gpt-oss", GPTOSSTemplateMixin),
-    ("QwenLong-L1.5", Qwen3ThinkingTemplateMixin),
     ("Nemotron-3-", ChatMLTemplateMixin),
     ("MiniCPM5", ChatMLTemplateWithDefaultSystemPromptMixin),
 
@@ -999,12 +915,6 @@ NAME_MATCH_OVERRIDE = [
     ("OpenCoder-8B", ChatMLTemplateMixin),
     ("SuperNova-Medius", ChatMLTemplateMixin),
     ("Virtuoso-", ChatMLTemplateMixin),
-    ("Qwen3.5", Qwen35NoThinkingTemplateMixin),
-    ("Qwen3.6", Qwen35NoThinkingTemplateMixin),
-    ("Qwen3.8", Qwen35NoThinkingTemplateMixin),
-    ("Qwen4-", Qwen35NoThinkingTemplateMixin),
-    ("Qwen2", QwenTemplateMixin),
-    ("Qwen3-", Qwen3TemplateMixin),
     ("command-r-plus", CommandRPlusTemplateMixin),
     ("calme-3.2-instruct", ChatMLTemplateMixin),
     ("dolphin", ChatMLTemplateMixin),
@@ -1020,8 +930,6 @@ NAME_MATCH_OVERRIDE = [
     ("orange", ChatMLTemplateMixin),
     ("phi-3", Phi3TemplateMixin),
     ("phi-4", Phi4TemplateMixin),
-    ("qwen2", QwenTemplateMixin),
-    ("qwq-32b", QwenTemplateMixin),
     ("tinyllama_v1.1", ChatMLTemplateMixin),
     ("wizardlm", WizardLmMixin),
     ("zephyr", ZephyrTemplateMixin),
@@ -1149,8 +1057,57 @@ def generate_options(cmd_opts, model_info, prompt, model_path, prompt_temp_path)
     return results
 
 
+from typing import Any, Mapping, Optional, Union
+def apply_chat_template(
+    template: str,
+    messages: list[Mapping[str, Any]],
+    *,
+    extra: Mapping[str, Any],
+) -> str:
+    """Render ``template`` with ``messages`` and return the string.
+
+    ``extra`` is passed through as additional Jinja2 variables, for
+    template-specific options such as ``enable_thinking=False``.
+    """
+    noop_tags = ["generation", "foo", "bar"]  # any tags you want to ignore
+
+    import jinja2
+    import jinja2.ext
+    import jinja2.nodes
+    def _make_noop_extension():
+        class NoopTags(jinja2.ext.Extension):
+            tags = set(noop_tags)
+
+            def parse(self, parser):
+                token = next(parser.stream)          # the tag name, e.g. "generation"
+                lineno, name = token.lineno, token.value
+                end_name = f"end{name}"                     # e.g. "endgeneration"
+                body = parser.parse_statements((f"name:{end_name}",), drop_needle=True)
+                return jinja2.nodes.CallBlock(
+                    self.call_method("_noop"), [], [], body
+                ).set_lineno(lineno)
+
+            @staticmethod
+            def _noop(caller):
+                return caller()
+
+        return NoopTags
+
+    env = jinja2.Environment( extensions=[_make_noop_extension(), jinja2.ext.loopcontrols])
+
+    source = template
+    try:
+        compiled = env.from_string(source)
+        return compiled.render(
+            messages=messages,
+            **extra,
+        )
+    except (jinja2.TemplateSyntaxError, jinja2.UndefinedError, ValueError) as exc:
+        raise ValueError(f"failed to render chat template {template}: {exc}") from exc
+
+
 if __name__ == "__main__":
-    opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:T:vZ:")
+    opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:T:vZ:J")
     verbosity = opt_list.count(('-v', ''))
     opts = dict(opt_list)
 
@@ -1241,7 +1198,8 @@ if __name__ == "__main__":
                         overrideTemplateMixIn = ChatMLTemplateMixin
 
         class CurrentPromptTemplate(overrideTemplateMixIn, preset):
-            pass
+            def get_model_path():
+                return model
 
         for num_processed, prompt_file in enumerate(prompt_globs or [None,]):
             if num_processed >= int(opts.get("-Z") or 999999):
@@ -1263,7 +1221,52 @@ if __name__ == "__main__":
             sys_prompt = prompt.get("system")
             if sys_prompt:
                 cp.set_system_message(sys_prompt)
-            templated_prompt = cp.templated_prompt()
+
+            templated_prompt = None
+
+            if '-J' not in opts:
+                # print("XXX: trying to use built-in jina template instead of hard-coded template")
+                import gguf_info
+                header = gguf_info.read_header(model, verbose=False)
+                # print(header.chat_template)
+
+                if header.chat_template:
+                    import datetime
+                    def strftime_now(fmt="%Y-%m-%d %H:%M"):
+                        return datetime.datetime.now().strftime(fmt)
+                    def raise_exception(e):
+                        raise Exception(e)
+                    messages = [
+                        {"role": "system", "content": str(cp.system_message())},
+                        {"role": "user", "content": str(cp.prompt())},
+                    ]
+
+                    # See https://github.com/huggingface/transformers/blob/main/src/transformers/utils/chat_template_utils.py and
+                    # also common_chat_template_direct_apply_impl() of llama.cpp
+                    extra = {
+                        "bos_token": '', # I think llama.cpp will just add it?
+                        "tools": None,
+                        "add_generation_prompt": True,
+                        "strftime_now": strftime_now,
+                        "raise_exception": raise_exception,
+                    }
+
+                    # Some templates complain if we define too many of these...
+                    if "enable_thinking" in header.chat_template:
+                        extra["enable_thinking"] = False
+                    elif "reasoning_effort" in header.chat_template:
+                        extra["reasoning_effort"] = "low"
+                    elif "reasoning_strength" in header.chat_template:
+                        extra["reasoning_strength"] = "low"
+                    else:
+                        extra["enable_thinking"] = False
+
+                    templated_prompt = apply_chat_template(header.chat_template, messages, extra=extra)
+                    sys.stderr.write(templated_prompt + "\n")
+
+            if not templated_prompt:
+                sys.stderr.write("Note: using old hardcoded templated prompt...\n")
+                templated_prompt = cp.templated_prompt()
 
             temp_prompt_contents.write(templated_prompt)
             # Try to fix an apparent llama.cpp bug where it chops off the last newline
