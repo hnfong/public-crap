@@ -866,6 +866,8 @@ def mixer(clz1, clz2):
 NAME_MATCH_OVERRIDE = [
     ("gemma-2", Gemma2Mixin),
     ("GLM-4.5", GLM45TemplateMixin),
+    ("starling", ChatMLTemplateMixin),  # Officially it's not ChatML, but it works. Officially, the prompt template looks like this: single_turn_prompt = f"GPT4 Correct User: {prompt}<|end_of_turn|>GPT4 Correct Assistant:"
+    ("Mistral-Large-Instruct", Mistral3InstructTemplate),
     ]
 
 
@@ -900,7 +902,6 @@ OBSOLETE_NAME_MATCH_OVERRIDE = [
     ("Step-3.5", ChatMLThinkingTemplateMixin),
     ("Light-IF", NoThinkingChatMLTemplateMixin),
     ("Ripple-65B", NoThinkingChatMLTemplateMixin),
-    ("starling", ChatMLTemplateMixin),  # Officially it's not ChatML, but it works. Officially, the prompt template looks like this: single_turn_prompt = f"GPT4 Correct User: {prompt}<|end_of_turn|>GPT4 Correct Assistant:"
     ("Ling-", LingTemplateMixin),
     ("Hunyuan-MT", HuanyuanTemplateMixin),
     ("Hunyuan-", HuanyuanNoThinkTemplateMixin),
@@ -916,7 +917,6 @@ OBSOLETE_NAME_MATCH_OVERRIDE = [
     ("DeepSeek-V3.1", DeepSeekV3Mixin),
     ("DeepSeek-R1", DeepSeekR1DistillMixin),  # Distills, basically
     ("Mimo", LongContextChatMLTemplateMixin),
-    ("Mistral-Large-Instruct", Mistral3InstructTemplate),
     ("Mistral-Small", Mistral3InstructTemplate),
     ("Ministral-3", Mistral3InstructTemplate),
     ("miqu-", Mistral3InstructTemplate),
