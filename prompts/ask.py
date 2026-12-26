@@ -411,9 +411,6 @@ class KimiTemplateMixin:
 <|im_system|>system<|im_middle|>{self.system_message()}<|im_end|><|im_user|>user<|im_middle|>{self.prompt()}<|im_end|><|im_assistant|>assistant<|im_middle|>
         """.strip() + "\n"
 
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>"]
-
 class ErnieTemplateMixin:
     def templated_prompt(self):
         return f"""
@@ -421,9 +418,6 @@ class ErnieTemplateMixin:
 User: {self.prompt()}
 Assistant:
         """.strip() + " "
-
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>"]
 
 
 class ChatMLTemplateWithDefaultSystemPromptMixin:
@@ -454,9 +448,6 @@ class ChatMLTemplateMixin:
 <|im_start|>assistant
             """.strip() + "\n"
 
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>"]
-
 class ChatMLThinkingTemplateMixin:
     def templated_prompt(self):
         if self.system_message():
@@ -475,9 +466,6 @@ class ChatMLThinkingTemplateMixin:
 <|im_start|>assistant
 <think>
             """.strip() + "\n"
-
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>", "-c", "9216"]
 
 class NoThinkingChatMLTemplateMixin:
     def templated_prompt(self):
@@ -504,9 +492,6 @@ You are a helpful assistant.<|im_end|>
 </think>
             """.strip() + "\n"
 
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>"]
-
 class HomunculusNothinkTemplateMixin:
     def templated_prompt(self):
         if self.system_message():
@@ -526,8 +511,7 @@ class HomunculusNothinkTemplateMixin:
 
 
 class LongContextChatMLTemplateMixin(ChatMLTemplateMixin):
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>", "-c", "9216"]
+    pass
 
 class NemotronQwen3Reasoning:
     def templated_prompt(self):
@@ -580,15 +564,9 @@ class Phi4TemplateMixin:
     def templated_prompt(self):
         return f"""<|im_start|>system<|im_sep|>{self.system_message()}<|im_end|><|im_start|>user<|im_sep|>{self.prompt()}<|im_end|><|im_start|>assistant<|im_sep|>"""
 
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>"]
-
 class Phi4ReasoningTemplateMixin:
     def templated_prompt(self):
         return f"""<|im_start|>system<|im_sep|>You are Phi, a language model trained by Microsoft to help users. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracing, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: <think> {{Thought section}} </think> {{Solution section}}. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion. Now, try to solve the following question through the above guidelines:<|im_end|><|im_start|>user<|im_sep|>{self.prompt()}<|im_end|><|im_start|>assistant<|im_sep|>"""
-
-    def extra_gguf_options(self):
-        return ["-r", "<|im_end|>", "-c", "9216"]
 
 class ZephyrTemplateMixin:
     def templated_prompt(self):
@@ -654,8 +632,6 @@ class DeepSeekV2LiteMixin:
             return f"""{self.system_message()}\n\nUser: {self.prompt()}\n\nAssistant: """
         else:
             return f"""User: {self.prompt()}\n\nAssistant: """
-    def extra_gguf_options(self):
-        return ["-b", "256"] # https://github.com/ggerganov/llama.cpp/issues/7652#issuecomment-2140568771
 
 class DeepSeekR1DistillMixin:
     def templated_prompt(self):
@@ -664,18 +640,12 @@ class DeepSeekR1DistillMixin:
         else:
             return f"""<｜begin▁of▁sentence｜><｜User｜>{self.prompt()}<｜Assistant｜>"""
 
-    def extra_gguf_options(self):
-        return ["-c", "8192"]
-
 class DeepSeekV25Mixin:
     def templated_prompt(self):
         if self.system_message():
             return f"""<｜begin▁of▁sentence｜>{self.system_message()}<｜User｜>{self.prompt()}<｜Assistant｜>"""
         else:
             return f"""<｜begin▁of▁sentence｜><｜User｜>{self.prompt()}<｜Assistant｜>"""
-
-    def extra_gguf_options(self):
-        return ["-c", "2048"] # We don't have enough RAM for 4096
 
 class DeepSeekV3Mixin:
     def templated_prompt(self):
@@ -700,8 +670,6 @@ class Mistral3InstructTemplate:
 class DotsLLMTemplate:
     def templated_prompt(self):
         return f"""<|system|>{self.system_message()}<|endofsystem|><|userprompt|>{self.prompt()}<|endofuserprompt|><|response|>"""
-    def extra_gguf_options(self):
-        return ["-r", "<|endofresponse|>"]
 
 class OpenBuddyTemplate:
     def templated_prompt(self):
@@ -805,8 +773,6 @@ class GPTOSSTemplateMixin:
     def system_message(self):
         return "You are ChatGPT, a large language model trained by OpenAI. Knowledge cutoff: 2024-06. Current date: 2025-08-07. Reasoning: low"
 
-    def extra_gguf_options(self):
-        return ["-c", "8192"]
 
 class GLM45TemplateMixin(MlxArgumentConverter):
     def templated_prompt(self):
@@ -1026,9 +992,6 @@ def generate_options(cmd_opts, model_info, prompt, model_path, prompt_temp_path)
 
     results += ["-m", model]
 
-    if hasattr(model_info, "extra_gguf_options"):
-        results.extend(model_info.extra_gguf_options())
-
     if "-D" in cmd_opts:
         results += ["-f", "<placeholder>"]
     else:
@@ -1043,14 +1006,17 @@ def generate_options(cmd_opts, model_info, prompt, model_path, prompt_temp_path)
             tok_stdout, _ = tok_p.communicate()
             tok_stderr.seek(0)
             tok_stderr = tok_stderr.read()
-            tok_success = False
             if tok_p.returncode == 0:
                 tok_m = re.search(r"Total number of tokens: (\d+)", tok_stdout.decode("utf-8", errors="replace"))
                 if tok_m:
-                    results += ["-c", "%d" % min(int(opts.get("-c") or 2147483647), int(tok_m.group(1)) + int(opts.get("-d")))]
-                    tok_success = True
+                    computed_ctx_size = min(int(opts.get("-c") or 2147483647), int(tok_m.group(1)) + int(opts.get("-d", "1024")))
+                    if model_info is not None and computed_ctx_size > model_info.context_length:
+                        sys.stderr.write("Skipping due to context size overflow: have %d, need %d.\n" % (model_info.context_length, computed_ctx_size))
+                        return None
+                    else:
+                        results += ["-c", "%d" % computed_ctx_size]
 
-            elif not tok_success:
+            else:
                 sys.stderr.write("Error: cannot determine number of tokens in prompt!\n")
                 sys.stderr.write("Command: %s\n" % " ".join(tokenize_cmd))
                 sys.stderr.write("Exit code: %d\n" % tok_p.returncode)
@@ -1194,6 +1160,7 @@ if __name__ == "__main__":
 
         class GgufTemplateMixin(ChatMLTemplateMixin):
             model = None
+            model_info = None
 
             def set_model(self, m):
                 self.model = m
@@ -1212,6 +1179,7 @@ if __name__ == "__main__":
                     import gguf_info
                     header = gguf_info.read_header(model, verbose=False)
                     gguf_info_cache[cache_key] = header
+                    self.model_info = header
 
                 # print(header.chat_template)
 
@@ -1333,7 +1301,12 @@ if __name__ == "__main__":
                         temp_prompt_file.flush()
                         written_temp_prompt_file = True
 
-                    this_cmd = generate_options(opts, cp, prompt, model, temp_prompt_file.name)
+                    this_cmd = generate_options(opts, cp.model_info, prompt, model, temp_prompt_file.name)
+                    if this_cmd is None:
+                        if out_file is not None:
+                            with open(out_file, "w") as f:
+                                f.write(f"Skipping due to some irrecoverable error when constructing the command. Placing placeholder file to avoid re-generation.")
+                        continue
 
 
                     if verbosity > 0:
