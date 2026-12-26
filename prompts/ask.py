@@ -1,4 +1,7 @@
-#!/usr/bin/env uv run python
+#!/usr/bin/env python3
+# Executable from any CWD: it re-execs itself via
+# `uv run --project <this dir> --no-sync python ask.py` (see below and
+# pyproject.toml) so it picks up this directory's .venv (jinja2).
 
 """
 This is a script to interact with llama.cpp models. It is a wrapper around the
@@ -42,6 +45,22 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+# Re-exec under this project's .venv via uv, so ask.py works as an
+# executable from any CWD: `uv run --project` locates the .venv next to
+# this file (see pyproject.toml) instead of walking up from the CWD.
+# --no-sync keeps this cheap; run `uv sync` in this directory once to
+# create/update the venv. Guarded by an env var to avoid looping.
+if not os.environ.get("ASK_UV_REEXEC"):
+    _script = os.path.realpath(__file__)
+    _uv = shutil.which("uv")
+    if _uv:
+        # Preserve how it was invoked (ask vs explain): argv[0] becomes
+        # the real ask.py path after the re-exec.
+        os.environ.setdefault("ASK_INVOKED_AS", os.path.basename(sys.argv[0]))
+        os.environ["ASK_UV_REEXEC"] = "1"
+        os.execve(_uv, [_uv, "run", "--project", os.path.dirname(_script),
+                        "--no-sync", "python", _script, *sys.argv[1:]], os.environ)
 
 LLAMA_CPP_PATH = os.environ.get("LLAMA_CPP_PATH") or shutil.which('llama-completion') or os.path.expanduser("~/projects/llama.gguf/llama-completion")
 MODELS_PATH = os.environ.get("MODELS_PATH") or os.path.expanduser("~/Downloads/")
@@ -746,7 +765,9 @@ if __name__ == "__main__":
 
     # Default to explain_this if we don't have a file. If we have a file it's better to assume the file contains a full prompt
     if opts.get("-p") is None:
-        preset = ExplainPreset if "explain" in sys.argv[0] else DefaultPreset
+        # The `ask` wrapper sets ASK_INVOKED_AS to the name it was invoked
+        # as (ask/explain), since sys.argv[0] is always ask.py under uv run.
+        preset = ExplainSourceCodePreset if "explain" in (os.environ.get("ASK_INVOKED_AS") or sys.argv[0]) else DefaultPreset
     else:
         p_option_string = opts.get("-p")
         preset = PRESETS.get(p_option_string)
