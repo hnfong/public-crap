@@ -1,5 +1,5 @@
 # Find our models in the Downloads folder.
-MODELS=$(shell cd ~/Downloads; ls *.gguf test_models/*.gguf; ls split_ggufs/*00001-of-*gguf; ls test_models/split_ggufs/*00001-of-*gguf )
+MODELS=$(shell cd ~/Downloads; ls *.gguf test_models/*.gguf split_ggufs/*00001-of-*gguf test_models/split_ggufs/*00001-of-*gguf | grep -v 'sweep-next-edit' )
 
 # Replace / with ---
 VMODELS=mlx-community---gemma-3-12b-it-qat-6bit mlx-community---GLM-4.5V-5bit
