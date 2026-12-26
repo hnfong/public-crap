@@ -51,7 +51,7 @@ def model_glob(abbr):
 
 DEFAULT_MODEL = "Qwen3.8-27B"
 DEFAULT_CODE_INSTRUCT_MODEL = "Qwen3.8-27B"
-DEFAULT_CODE_GENERATION_MODEL = "Qwen3.8-27B" # FIM
+DEFAULT_CODE_GENERATION_MODEL = "sweep-next-edit-v2" # FIM
 
 # Presets
 
@@ -84,6 +84,9 @@ class Preset:
 
     def set_model(self, m):
         pass
+
+    def get_model_info(self):
+        return None
 
 class EmptyPreset(Preset):
     def __init__(self, user_prompt, context):
@@ -397,6 +400,67 @@ class QwenFimMixin:
     def has_postprocess(self):
         return True
 
+class SweepNextEditV2FimMixin:
+    def templated_prompt(self):
+        file_path = self.path()
+
+        suffix = self.suffix()
+        post_lines = suffix.split("\n")
+        if len(post_lines) > 150:
+            suffix = "\n".join(post_lines[:150])
+
+        prefix = self.prefix()
+        pre_lines = prefix.split("\n")
+        if len(pre_lines) > 150:
+            prefix = "\n".join(pre_lines[-150:])
+
+        did_pop_empty_lines_at_cursor = 0
+        while pre_lines[-1].strip() == '':
+            pre_lines.pop()
+            did_pop_empty_lines_at_cursor += 1
+
+        pre_block = pre_lines[-10:]
+        post_block = post_lines[:10]
+        last_line = pre_block[-1]
+
+        # If we did pop an empty line, prefill the newline to force LLM to
+        # start writing on the next line
+        if did_pop_empty_lines_at_cursor:
+            last_line += '\n'
+
+        line_num = len(pre_lines) + 1
+
+        def joiner(lines):
+            return "\n".join(lines)
+
+        # See https://huggingface.co/sweepai/sweep-next-edit-v2-7B/blob/main/inference.py for a reference implementation
+        result = f"""
+<|file_sep|>{file_path}
+{prefix}
+{suffix}
+<|file_sep|>original/{file_path}:{line_num - len(pre_block)}:{line_num - len(pre_block) + len(post_block)}
+{joiner(pre_block[:-1])}
+{joiner(post_block)}
+<|file_sep|>current/{file_path}:{line_num - len(pre_block)}:{line_num - len(pre_block) + len(post_block)}
+{joiner(pre_block[:-1])}
+{last_line}
+{joiner(post_block)}
+<|file_sep|>updated/{file_path}:{line_num - len(pre_block)}:{line_num - len(pre_block) + len(post_block)}
+{joiner(pre_block[:-1])}
+{last_line}
+        """.strip()
+        return result
+
+    def has_postprocess(self):
+        return True
+
+    def postprocess(self, outs):
+        ends = (' [end of text]', '[end of text]', )
+        for end in ends:
+            if end in outs:
+                return outs.split(end)[0]
+        return outs
+
 
 class ChatMLTemplateMixin:
     def templated_prompt(self):
@@ -499,6 +563,7 @@ NAME_MATCH_OVERRIDE = [
 FIM_MATCH_OVERRIDE = [
     ("Qwen2", QwenFimMixin),
     ("Qwen3", QwenFimMixin),
+    ("Sweep", SweepNextEditV2FimMixin),
 ]
 
 def read_prompt_file(prompt_file, ignore_prefix="#!", system_prefix="SYSTEM:", llamacpp_prefix="LLAMACPP_ARGS:", ask_prefix="ASK_ARGS:", user_prompt=None):
@@ -721,7 +786,7 @@ if __name__ == "__main__":
         model_name = DEFAULT_CODE_INSTRUCT_MODEL
     if preset in (CodeGenerationPreset,):
         model_name = DEFAULT_CODE_GENERATION_MODEL
-        overrideTemplateMixIn = QwenFimMixin
+        overrideTemplateMixIn = SweepNextEditV2FimMixin
     cmd_args = []
 
     gguf_info_cache = {}
@@ -747,6 +812,9 @@ if __name__ == "__main__":
 
             def set_model(self, m):
                 self.model = m
+
+            def get_model_info(self):
+                return self.model_info
 
             def templated_prompt(self):
                 assert self.model is not None
@@ -884,7 +952,7 @@ if __name__ == "__main__":
                         temp_prompt_file.flush()
                         written_temp_prompt_file = True
 
-                    this_cmd = generate_options(opts, cp.model_info, prompt, model, temp_prompt_file.name)
+                    this_cmd = generate_options(opts, cp.get_model_info(), prompt, model, temp_prompt_file.name)
                     if this_cmd is None:
                         if out_file is not None:
                             with open(out_file, "w") as f:
