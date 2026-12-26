@@ -397,39 +397,6 @@ class QwenFimMixin:
     def has_postprocess(self):
         return True
 
-class SeedTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<seed:bos>system
-{self.system_message()}<seed:eos><seed:bos>user
-{self.prompt()}<seed:eos><seed:bos>assistant
-        """.strip() + "\n"
-
-class KimiTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|im_system|>system<|im_middle|>{self.system_message()}<|im_end|><|im_user|>user<|im_middle|>{self.prompt()}<|im_end|><|im_assistant|>assistant<|im_middle|>
-        """.strip() + "\n"
-
-class ErnieTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|begin_of_sentence|>{self.system_message()}
-User: {self.prompt()}
-Assistant:
-        """.strip() + " "
-
-
-class ChatMLTemplateWithDefaultSystemPromptMixin:
-    def templated_prompt(self):
-        return f"""
-<s><|im_start|>system
-You are a helpful assistant<|im_end|>
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>\n\n</think>
-        """.strip() + "\n\n"
 
 class ChatMLTemplateMixin:
     def templated_prompt(self):
@@ -448,75 +415,6 @@ class ChatMLTemplateMixin:
 <|im_start|>assistant
             """.strip() + "\n"
 
-class ChatMLThinkingTemplateMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""
-<|im_start|>system
-{self.system_message()}<|im_end|>
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>
-            """.strip() + "\n"
-        else:
-            return f"""
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>
-            """.strip() + "\n"
-
-class NoThinkingChatMLTemplateMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""
-<|im_start|>system
-{self.system_message()}<|im_end|>
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>
-
-</think>
-            """.strip() + "\n"
-        else:
-            return f"""
-<|im_start|>system
-You are a helpful assistant.<|im_end|>
-<|im_start|>user
-{self.prompt()}<|im_end|>
-<|im_start|>assistant
-<think>
-
-</think>
-            """.strip() + "\n"
-
-class HomunculusNothinkTemplateMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""
-<|im_start|>system
-{self.system_message()}<|im_end|>
-<|im_start|>user
-{self.prompt()} /nothink<|im_end|>
-<|im_start|>assistant
-            """.strip() + "\n"
-        else:
-            return f"""
-<|im_start|>user
-{self.prompt()} /nothink<|im_end|>
-<|im_start|>assistant
-            """.strip() + "\n"
-
-
-class LongContextChatMLTemplateMixin(ChatMLTemplateMixin):
-    pass
-
-class NemotronQwen3Reasoning:
-    def templated_prompt(self):
-        return f"""<｜User｜>{self.prompt()}<｜Assistant｜><think>"""
-
 class InstructionTemplateMixin:
     def templated_prompt(self):
         return f"""
@@ -529,196 +427,15 @@ class InstructionTemplateMixin:
 
 """
 
-class CodeGeeX4TemplateMixin:
-    def templated_prompt(self):
-        return f"""
-
-###PATH:{self.path()}
-###LANGUAGE:{self.code_language()}
-###MODE:LINE
-<|code_suffix|>{self.suffix()}<|code_prefix|>{self.prefix()}<|code_middle|>
-""".strip() + "\n"
-
-    def postprocess(self, outs):
-        # Remove '<|code_middle|>' (somehow llama.cpp emits this, not sure why)
-        PREFIX = "<|code_middle|>\n"
-        splitter = outs.split(PREFIX)
-        return splitter[-1]
-
-    def has_postprocess(self):
-        return True
-
-class LlamaTemplateMixin:
-    def templated_prompt(self):
-        return f"""<s>[INST] <<SYS>>\n{self.system_message()}\n<</SYS>>\n\n{self.prompt()} [/INST]"""
-
-class DevstralTemplateMixin:
-    def templated_prompt(self):
-        return f"""[SYSTEM_PROMPT]{self.system_message()}[/SYSTEM_PROMPT][INST]{self.prompt()}[/INST]""".strip()
-
-class Phi3TemplateMixin:
-    def templated_prompt(self):
-        return f"""<|user|>\n{self.prompt()}<|end|>\n<|assistant|>\n"""
-
-class Phi4TemplateMixin:
-    def templated_prompt(self):
-        return f"""<|im_start|>system<|im_sep|>{self.system_message()}<|im_end|><|im_start|>user<|im_sep|>{self.prompt()}<|im_end|><|im_start|>assistant<|im_sep|>"""
-
-class Phi4ReasoningTemplateMixin:
-    def templated_prompt(self):
-        return f"""<|im_start|>system<|im_sep|>You are Phi, a language model trained by Microsoft to help users. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracing, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: <think> {{Thought section}} </think> {{Solution section}}. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion. Now, try to solve the following question through the above guidelines:<|im_end|><|im_start|>user<|im_sep|>{self.prompt()}<|im_end|><|im_start|>assistant<|im_sep|>"""
-
-class ZephyrTemplateMixin:
-    def templated_prompt(self):
-        return f"""<|user|>\n{self.prompt()}</s>\n<|assistant|>\n"""
-
 class Gemma2Mixin:
     def templated_prompt(self):
         return f"""<start_of_turn>user\n{self.prompt()}<end_of_turn>\n<start_of_turn>model\n"""
-
-Gemma3Mixin = Gemma2Mixin
-
-
-class Gemma4Mixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""<|turn>system
-{self.system_message()}<turn|>
-<|turn>user
-{self.prompt()}<turn|>
-<|turn>model""".strip() + "\n"
-        else:
-            return f"""<|turn>system
-You are a helpful assistant.<turn|>
-<|turn>user
-{self.prompt()}<turn|>
-<|turn>model""".strip() + "\n"
-
-class GLMTemplateMixin:
-    def templated_prompt(self):
-        return f"""[gMASK]<sop><|system|>
-{self.system_message()}<|user|>
-{self.prompt()}<|assistant|>"""
-
-class GLMNoThinkTemplateMixin:
-    def templated_prompt(self):
-        return f"""[gMASK]<sop><|system|>
-{self.system_message()}<|user|>
-{self.prompt()}<|assistant|><think></think>"""
-
-class MiniMaxTemplateMixin:
-    # Yes this isn't messed up terminal escape codes. It's really like this.
-    # The thinking part is because if we allow it to think, it would just get stuck in a loop at temp=0
-    def templated_prompt(self):
-        return f"""
-]~!b[]~b]system
-{self.system_message()}[e~[
-]~b]user
-{self.prompt()}[e~[
-]~b]ai
-<think>
-OK, I understand this. Let's reply.
-</think>
-""".strip() + "\n"
-
-class MiniCPMTemplateMixin:
-    def templated_prompt(self):
-        return f"""<用户>{self.prompt()}\n<AI>"""
-
-class DeepSeekV2LiteMixin:
-    def templated_prompt(self):
-        #   "chat_template": "{% if not add_generation_prompt is defined %}{% set add_generation_prompt = false %}{% endif %}{{ bos_token }}{% for message in messages %}{% if message['role'] == 'user' %}{{ 'User: ' + message['content'] + '\n\n' }}{% elif message['role'] == 'assistant' %}{{ 'Assistant: ' + message['content'] + eos_token }}{% elif message['role'] == 'system' %}{{ message['content'] + '\n\n' }}{% endif %}{% endfor %}{% if add_generation_prompt %}{{ 'Assistant:' }}{% endif %}"
-        if self.system_message():
-            return f"""{self.system_message()}\n\nUser: {self.prompt()}\n\nAssistant: """
-        else:
-            return f"""User: {self.prompt()}\n\nAssistant: """
-
-class DeepSeekR1DistillMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""<｜begin▁of▁sentence｜>{self.system_message()}<｜User｜>{self.prompt()}<｜Assistant｜>"""
-        else:
-            return f"""<｜begin▁of▁sentence｜><｜User｜>{self.prompt()}<｜Assistant｜>"""
-
-class DeepSeekV25Mixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""<｜begin▁of▁sentence｜>{self.system_message()}<｜User｜>{self.prompt()}<｜Assistant｜>"""
-        else:
-            return f"""<｜begin▁of▁sentence｜><｜User｜>{self.prompt()}<｜Assistant｜>"""
-
-class DeepSeekV3Mixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""{self.system_message()}<｜User｜>{self.prompt()}<｜Assistant｜>"""
-        else:
-            return f"""<｜User｜>{self.prompt()}<｜Assistant｜>"""
-
-class DeepSeekV4NoThinkingMixin:
-    def templated_prompt(self):
-        if self.system_message():
-            return f"""{self.system_message()}<｜User｜>{self.prompt()}<｜Assistant｜></think>"""
-        else:
-            return f"""<｜User｜>{self.prompt()}<｜Assistant｜></think>"""
 
 class Mistral3InstructTemplate:
     def templated_prompt(self):
         # wtf? If we really believe the chat_template above, this is the result. But it doesn't work.
         # return f"""\n    \n\n\n<s>\n\n    \n    \n        \n            [INST] {self.prompt()}[/INST]\n        \n    \n        """
         return f"""[SYSTEM_PROMPT]{self.system_message()}[/SYSTEM_PROMPT]\n[INST]{self.prompt()}[/INST]"""
-
-class DotsLLMTemplate:
-    def templated_prompt(self):
-        return f"""<|system|>{self.system_message()}<|endofsystem|><|userprompt|>{self.prompt()}<|endofuserprompt|><|response|>"""
-
-class OpenBuddyTemplate:
-    def templated_prompt(self):
-        return f"""
-<|role|>system<|says|>{self.system_message()}<|end|>
-<|role|>user<|says|>{self.prompt()}<|end|>
-<|role|>assistant<|says|>
-""".strip()
-
-class OlmoTemplate:
-    def templated_prompt(self):
-        return f"""
-<|system|>
-{self.system_message()}
-<|user|>
-{self.prompt()}
-<|assistant|>
-""".strip() + "\n"
-
-class FlintNoThinkingTemplate:
-    def templated_prompt(self):
-        return f"""
-<|system|>
-{self.system_message()}
-<|user|>
-{self.prompt()}
-<|assistant|><think></think>
-""".strip() + "\n"
-
-class Llama3TemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|begin_of_text|><|start_header_id|>system<|end_header_id|>
-{self.system_message()}<|eot_id|><|start_header_id|>user<|end_header_id|>
-{self.prompt()}<|eot_id|><|start_header_id|>assistant<|end_header_id|>
-""".strip() + "\n"
-
-class WizardLmMixin:
-    def templated_prompt(self):
-        return f"""
-USER: {self.prompt()}
-ASSISTANT:
-""".strip() + " "
-
-class CommandRPlusTemplateMixin:
-    # <BOS_TOKEN><|START_OF_TURN_TOKEN|><|SYSTEM_TOKEN|>{system_prompt}<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|USER_TOKEN|>{prompt}<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|CHATBOT_TOKEN|><|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|CHATBOT_TOKEN|>
-
-    def templated_prompt(self):
-        return f"""<|START_OF_TURN_TOKEN|><|SYSTEM_TOKEN|>{self.system_message()}<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|USER_TOKEN|>{self.prompt()}<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|CHATBOT_TOKEN|><|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|CHATBOT_TOKEN|>"""
 
 class MlxArgumentConverter:
 
@@ -752,27 +469,6 @@ class MlxArgumentConverter:
 
         return mlx_args
 
-class HuanyuanTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|startoftext|>{self.system_message()}<|extra_4|>{self.prompt()}<|extra_0|>
-""".strip()
-
-class HuanyuanNoThinkTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|startoftext|>{self.system_message()}<|extra_4|>/no_think {self.prompt()}<|extra_0|>
-""".strip()
-
-class GPTOSSTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|start|>system<|message|>{self.system_message()}<|end|><|start|>user<|message|>{self.prompt()}<|end|><|start|>assistant
-""".strip()
-
-    def system_message(self):
-        return "You are ChatGPT, a large language model trained by OpenAI. Knowledge cutoff: 2024-06. Current date: 2025-08-07. Reasoning: low"
-
 
 class GLM45TemplateMixin(MlxArgumentConverter):
     def templated_prompt(self):
@@ -785,43 +481,6 @@ class GLM45TemplateMixin(MlxArgumentConverter):
 /nothink
 <|assistant|>
 <think></think>
-""".strip()
-
-class GLM47TemplateMixin:
-    def templated_prompt(self):
-        return f"""
-[gMASK]<sop>
-<|system|>
-{self.system_message()}
-<|user|>
-{self.prompt()}
-<|assistant|>
-</think>
-""".strip()
-
-class LingTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<role>SYSTEM</role>{self.system_message()}<|role_end|><role>HUMAN</role>{self.prompt()}<|role_end|><role>ASSISTANT</role>
-""".strip()
-
-class InklingNoThinkingTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|message_system|><|content_text|>{self.system_message()}<|end_message|><|message_system|><|content_text|>Thinking effort level: 0.0<|end_message|><|message_user|><|content_text|>{self.prompt()}<|end_message|><|message_model|><|content_text|>
-""".strip()
-
-class MuseGlimmerTemplateMixin:
-    def templated_prompt(self):
-        return f"""
-<|start|>system<|message|>{self.system_message()}
-
-Knowledge cutoff: 2026-01-04.
-Current date: 2026-01-04.
-
-Reasoning strength: low.
-
-# Valid recipients: "self", "user".<|eot|><|start|>user<|message|>{self.prompt()}<|eot|><|start|>assistant
 """.strip()
 
 def mixer(clz1, clz2):
@@ -837,85 +496,9 @@ NAME_MATCH_OVERRIDE = [
     ]
 
 
-OBSOLETE_NAME_MATCH_OVERRIDE = [
-    # More specific first
-    ("Nemotron-Research-Reasoning-Qwen", NemotronQwen3Reasoning),
-    ("phi-4-reasoning", Phi4ReasoningTemplateMixin),
-    ("OpenBuddy-", OpenBuddyTemplate),
-    ("Arcee-SuperNova-v1-", Llama3TemplateMixin),
-    ("dots.llm", DotsLLMTemplate),
-    ("jan-nano-", LongContextChatMLTemplateMixin),
-    ("Kimi-K2.5-", KimiTemplateMixin),
-    ("Kimi-K2-", KimiTemplateMixin),
-    ("Kimi-Dev-", KimiTemplateMixin),
-    ("Kimi-Linear-", KimiTemplateMixin),
-    ("ERNIE-4.5", ErnieTemplateMixin),
-    ("MiniMax", MiniMaxTemplateMixin),
-    ("SmolLM3-", ChatMLTemplateMixin),
-    ("Seed-", SeedTemplateMixin),
-    ("Olmo-", ChatMLTemplateMixin),
-
-    ("GLM-5.3", GLMNoThinkTemplateMixin),
-    ("GLM-5.2", GLMNoThinkTemplateMixin),
-    ("GLM-4.7", GLM47TemplateMixin),
-    ("gpt-oss", GPTOSSTemplateMixin),
-    ("Nemotron-3-", ChatMLTemplateMixin),
-    ("MiniCPM5", ChatMLTemplateWithDefaultSystemPromptMixin),
-
-    ("Glimmer", MuseGlimmerTemplateMixin),
-    ("Inkling", InklingNoThinkingTemplateMixin),
-
-    ("Step-3.5", ChatMLThinkingTemplateMixin),
-    ("Light-IF", NoThinkingChatMLTemplateMixin),
-    ("Ripple-65B", NoThinkingChatMLTemplateMixin),
-    ("Ling-", LingTemplateMixin),
-    ("Hunyuan-MT", HuanyuanTemplateMixin),
-    ("Hunyuan-", HuanyuanNoThinkTemplateMixin),
-    ("SmallThinker-", ChatMLTemplateMixin),
-    ("OLMo-2-", OlmoTemplate),
-    ("flint-", FlintNoThinkingTemplate),
-    ("Athene-V2", ChatMLTemplateMixin),
-    ("DeepSeek-V2-Lite", DeepSeekV2LiteMixin),
-    ("DeepSeek-V2.5", DeepSeekV25Mixin),
-    ("DeepSeek-V3-", DeepSeekV3Mixin),
-    ("DeepSeek-V3-", DeepSeekV3Mixin),
-    ("DeepSeek-V4", DeepSeekV4NoThinkingMixin),
-    ("DeepSeek-V3.1", DeepSeekV3Mixin),
-    ("DeepSeek-R1", DeepSeekR1DistillMixin),  # Distills, basically
-    ("Mimo", LongContextChatMLTemplateMixin),
-    ("Mistral-Small", Mistral3InstructTemplate),
-    ("Ministral-3", Mistral3InstructTemplate),
-    ("miqu-", Mistral3InstructTemplate),
-    ("OpenCoder-8B", ChatMLTemplateMixin),
-    ("SuperNova-Medius", ChatMLTemplateMixin),
-    ("Virtuoso-", ChatMLTemplateMixin),
-    ("command-r-plus", CommandRPlusTemplateMixin),
-    ("calme-3.2-instruct", ChatMLTemplateMixin),
-    ("dolphin", ChatMLTemplateMixin),
-    ("gemma-4", Gemma4Mixin),
-    ("gemma-3", Gemma3Mixin),
-    ("glm-4", GLMTemplateMixin),
-    ("GLM-5", GLMTemplateMixin),
-    ("llama-2", LlamaTemplateMixin),
-    ("llama-3", Llama3TemplateMixin),
-    # ("minicpm", MiniCPMTemplateMixin),
-    ("mixtral-8x7b-instruct", LlamaTemplateMixin),
-    ("orange", ChatMLTemplateMixin),
-    ("phi-3", Phi3TemplateMixin),
-    ("phi-4", Phi4TemplateMixin),
-    ("tinyllama_v1.1", ChatMLTemplateMixin),
-    ("wizardlm", WizardLmMixin),
-    ("zephyr", ZephyrTemplateMixin),
-    ("TheDrummer_Valkyrie", Llama3TemplateMixin),
-    ("Devstral-", DevstralTemplateMixin),
-    ("Falcon3-Mamba-7B", ChatMLTemplateMixin),
-    ("Homunculus-", HomunculusNothinkTemplateMixin),
-]
-
 FIM_MATCH_OVERRIDE = [
     ("Qwen2", QwenFimMixin),
     ("Qwen3", QwenFimMixin),
-    ("codegeex4", CodeGeeX4TemplateMixin),
 ]
 
 def read_prompt_file(prompt_file, ignore_prefix="#!", system_prefix="SYSTEM:", llamacpp_prefix="LLAMACPP_ARGS:", ask_prefix="ASK_ARGS:", user_prompt=None):
@@ -1080,7 +663,7 @@ def apply_chat_template(
 
 
 if __name__ == "__main__":
-    opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:T:vZ:J")
+    opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:T:vZ:")
     verbosity = opt_list.count(('-v', ''))
     opts = dict(opt_list)
 
