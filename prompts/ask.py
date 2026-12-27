@@ -744,6 +744,77 @@ def apply_chat_template(
     except (jinja2.TemplateSyntaxError, jinja2.UndefinedError, ValueError) as exc:
         raise ValueError(f"failed to render chat template {template}: {exc}") from exc
 
+class GgufTemplateMixin(ChatMLTemplateMixin):
+    model = None
+    model_info = None
+
+    def set_model(self, m):
+        self.model = m
+
+    def get_model_info(self):
+        return self.model_info
+
+    def templated_prompt(self):
+        assert self.model is not None
+        if not self.model.endswith(".gguf"):
+            print(f"No appropriate template found for {model}, falling back to ChatML")
+            sys.exit(1)
+            return super().templated_prompt()
+
+        cache_key = "\0".join([self.model])
+        global gguf_info_cache
+        header = gguf_info_cache.get(cache_key)
+
+        if header is None:
+            import gguf_info
+            header = gguf_info.read_header(model, verbose=False)
+            gguf_info_cache[cache_key] = header
+            self.model_info = header
+
+        if not header.chat_template:
+            if '-T' in opts:
+                print(f"No appropriate template found for {model}, exiting with error")
+                sys.exit(1)
+            print(f"No appropriate template found for {model}, falling back to ChatML")
+            return super().templated_prompt()
+
+        def strftime_now(fmt="%Y-%m-%d %H:%M"):
+            import datetime
+            return datetime.datetime.now().strftime(fmt)
+
+        def raise_exception(e):
+            print(header.chat_template)
+            raise Exception(e)
+
+        messages = [
+            {"role": "system", "content": str(cp.system_message())},
+            {"role": "user", "content": str(cp.prompt())},
+        ]
+
+        # See https://github.com/huggingface/transformers/blob/main/src/transformers/utils/chat_template_utils.py and
+        # also common_chat_template_direct_apply_impl() of llama.cpp
+        extra = {
+            "bos_token": '', # I think llama.cpp will just add it?
+            "tools": None,
+            "add_generation_prompt": True,
+            "strftime_now": strftime_now,
+            "raise_exception": raise_exception,
+        }
+
+        # Some templates complain if we define too many of these...
+        if "enable_thinking" in header.chat_template:
+            extra["enable_thinking"] = False
+        elif "reasoning_effort" in header.chat_template:
+            if 'hy4' in self.model.lower():
+                extra["reasoning_effort"] = "no_think"  # Model specific quirks
+            else:
+                extra["reasoning_effort"] = "low"
+        elif "reasoning_strength" in header.chat_template:
+            extra["reasoning_strength"] = "low"
+        else:
+            extra["enable_thinking"] = False
+
+        return apply_chat_template(header.chat_template, messages, extra=extra)
 
 if __name__ == "__main__":
     opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:Tv")
@@ -808,9 +879,6 @@ if __name__ == "__main__":
 
     gguf_info_cache = {}
 
-    class ModelPlaceholder:
-        pass
-
     assert_count = 0
     ggg = model_glob(model_name)
     if len(ggg) > 1:
@@ -822,77 +890,6 @@ if __name__ == "__main__":
             continue
         assert_count += 1
         assert assert_count == 1, "We need to refactor this so that we don't iterate on the model since we actually don't need to"
-
-        class GgufTemplateMixin(ChatMLTemplateMixin):
-            model = None
-            model_info = None
-
-            def set_model(self, m):
-                self.model = m
-
-            def get_model_info(self):
-                return self.model_info
-
-            def templated_prompt(self):
-                assert self.model is not None
-                if not self.model.endswith(".gguf"):
-                    print(f"No appropriate template found for {model}, falling back to ChatML")
-                    sys.exit(1)
-                    return super().templated_prompt()
-
-                cache_key = "\0".join([self.model])
-                header = gguf_info_cache.get(cache_key)
-
-                if header is None:
-                    import gguf_info
-                    header = gguf_info.read_header(model, verbose=False)
-                    gguf_info_cache[cache_key] = header
-                    self.model_info = header
-
-                # print(header.chat_template)
-
-                if not header.chat_template:
-                    if '-T' in opts:
-                        print(f"No appropriate template found for {model}, exiting with error")
-                        sys.exit(1)
-                    print(f"No appropriate template found for {model}, falling back to ChatML")
-                    return super().templated_prompt()
-
-                import datetime
-                def strftime_now(fmt="%Y-%m-%d %H:%M"):
-                    return datetime.datetime.now().strftime(fmt)
-                def raise_exception(e):
-                    print(header.chat_template)
-                    raise Exception(e)
-                messages = [
-                    {"role": "system", "content": str(cp.system_message())},
-                    {"role": "user", "content": str(cp.prompt())},
-                ]
-
-                # See https://github.com/huggingface/transformers/blob/main/src/transformers/utils/chat_template_utils.py and
-                # also common_chat_template_direct_apply_impl() of llama.cpp
-                extra = {
-                    "bos_token": '', # I think llama.cpp will just add it?
-                    "tools": None,
-                    "add_generation_prompt": True,
-                    "strftime_now": strftime_now,
-                    "raise_exception": raise_exception,
-                }
-
-                # Some templates complain if we define too many of these...
-                if "enable_thinking" in header.chat_template:
-                    extra["enable_thinking"] = False
-                elif "reasoning_effort" in header.chat_template:
-                    if 'hy4' in self.model.lower():
-                        extra["reasoning_effort"] = "no_think"  # Model specific quirks
-                    else:
-                        extra["reasoning_effort"] = "low"
-                elif "reasoning_strength" in header.chat_template:
-                    extra["reasoning_strength"] = "low"
-                else:
-                    extra["enable_thinking"] = False
-
-                return apply_chat_template(header.chat_template, messages, extra=extra)
 
         for model_substring, tm in NAME_MATCH_OVERRIDE:
             if model_substring.lower() in model.lower():
@@ -922,113 +919,119 @@ if __name__ == "__main__":
 
             cp.set_model(model)
 
-            written_temp_prompt_file = False
             with tempfile.NamedTemporaryFile(mode="w", delete=('-k' not in opts)) as temp_prompt_file:
-                for infer_round in range(int(opts.get("-n") or 1)):
-                    out_file = opts.get("-o")
-                    if '-m' not in opts: # allow overriding the model if the user did not specify it.
-                        if cp.override_model() is not None:
-                            try:
-                                try_model = model_glob(cp.override_model())[0]
-                                if not os.path.isfile(try_model):
-                                    raise Exception(try_model + " exists but is not a file?!")
-                                model = try_model
-                            except Exception as e:
-                                sys.stderr.write(f"Error using {cp.override_model()} as model: {e}")
-                                sys.stderr.write("\n")
-                                sys.stderr.flush()
+                # The rounds stuff was some obsolete thing where I tried to run
+                # a couple rounds with temp > 0 to see its range of results.
+                # But now we're basically doing temp = 0.0
+                rounds = int(opts.get("-n") or 1)
+                assert rounds == 1
+                infer_round = 0
+
+                if '-m' not in opts: # allow overriding the model if the user did not specify it.
+                    if cp.override_model() is not None:
+                        try:
+                            try_model = model_glob(cp.override_model())[0]
+                            if not os.path.isfile(try_model):
+                                raise Exception(try_model + " exists but is not a file?!")
+                            model = try_model
+                        except Exception as e:
+                            sys.stderr.write(f"Error using {cp.override_model()} as model: {e}")
+                            sys.stderr.write("\n")
+                            sys.stderr.flush()
+
+                out_file = opts.get("-o")
+                if out_file is not None:
+                    assert prompt_file is not None
+                    out_file = (out_file.
+                        replace('{n}', str(infer_round)).
+                        replace('{m}', os.path.basename(model)).
+                        replace('{f}', prompt_file))
+
+                    if os.path.exists(out_file) and "-D" not in opts:
+                        print(f"Skipping {out_file} as it already exists")
+                        continue
+
+                # Create a temporary file for storing the prompt
+                templated_prompt = cp.templated_prompt()
+                temp_prompt_contents = io.StringIO()
+                temp_prompt_contents.write(templated_prompt)
+                # Try to fix an apparent llama.cpp bug where it chops off the last newline
+                if templated_prompt[-1] == "\n":
+                    temp_prompt_contents.write("\n")
+                if extra := opts.get("-X"):
+                    # Extra prompt as prefix of assistant output
+                    temp_prompt_contents.write(extra)
+                    if extra[-1] != "\n":
+                        temp_prompt_contents.write("\n")
+                if verbosity >= 2:
+                    print(temp_prompt_contents.getvalue())
+                temp_prompt_file.write(temp_prompt_contents.getvalue())
+                temp_prompt_file.flush()
+
+                this_cmd = generate_options(opts, cp.get_model_info(), prompt, model, temp_prompt_file.name)
+                if this_cmd is None:
                     if out_file is not None:
-                        out_file = (out_file.
-                            replace('{n}', str(infer_round)).
-                            replace('{m}', os.path.basename(model)).
-                            replace('{f}', prompt_file))
-                        if os.path.exists(out_file) and "-D" not in opts:
-                            print(f"Skipping {out_file} as it already exists")
-                            continue
-
-                    if not written_temp_prompt_file:
-                        # Create a temporary file for storing the prompt
-                        templated_prompt = cp.templated_prompt()
-                        temp_prompt_contents = io.StringIO()
-                        temp_prompt_contents.write(templated_prompt)
-                        # Try to fix an apparent llama.cpp bug where it chops off the last newline
-                        if templated_prompt[-1] == "\n":
-                            temp_prompt_contents.write("\n")
-                        if extra := opts.get("-X"):
-                            # Extra prompt as prefix of assistant output
-                            temp_prompt_contents.write(extra)
-                            if extra[-1] != "\n":
-                                temp_prompt_contents.write("\n")
-                        if verbosity >= 2:
-                            print(temp_prompt_contents.getvalue())
-                        temp_prompt_file.write(temp_prompt_contents.getvalue())
-                        temp_prompt_file.flush()
-                        written_temp_prompt_file = True
-
-                    this_cmd = generate_options(opts, cp.get_model_info(), prompt, model, temp_prompt_file.name)
-                    if this_cmd is None:
-                        if out_file is not None:
-                            with open(out_file, "w") as f:
-                                f.write(f"Skipping due to some irrecoverable error when constructing the command. Placing placeholder file to avoid re-generation.")
-                        continue
+                        with open(out_file, "w") as f:
+                            f.write(f"Skipping due to some irrecoverable error when constructing the command. Placing placeholder file to avoid re-generation.")
+                    continue
 
 
-                    if verbosity > 0:
-                        print("Original prompt file: ", prompt_file)
+                if verbosity > 0:
+                    print("Original prompt file: ", prompt_file)
 
-                    if "-D" in opts:
-                        # Dry run only
-                        print("DRY RUN:", this_cmd)
-                        continue
+                if "-D" in opts:
+                    # Dry run only
+                    print("DRY RUN:", this_cmd)
+                    continue
 
-                    with tempfile.TemporaryFile() as temp_stderr:
-                        stderr_output = b""
-                        if isinstance(cp, MlxArgumentConverter):
-                            mlx_cmd = cp.mlx_generate_arguments_from_llama_args(this_cmd)
-                            if verbosity > 0:
-                                print(mlx_cmd)
-                            temp_prompt_file.seek(0) # Reset to zero hopefully it can be read.
-                            p = subprocess.Popen(mlx_cmd, stdin=temp_prompt_file, stdout=subprocess.PIPE, stderr=temp_stderr)
+                with tempfile.TemporaryFile() as temp_stderr:
+                    stderr_output = b""
+                    if isinstance(cp, MlxArgumentConverter):
+                        mlx_cmd = cp.mlx_generate_arguments_from_llama_args(this_cmd)
+                        if verbosity > 0:
+                            print(mlx_cmd)
+                        temp_prompt_file.seek(0) # Reset to zero hopefully it can be read.
+                        p = subprocess.Popen(mlx_cmd, stdin=temp_prompt_file, stdout=subprocess.PIPE, stderr=temp_stderr)
 
-                        else:
-                            if verbosity > 0:
-                                print(this_cmd)
-                            p = subprocess.Popen(this_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=temp_stderr)
-
-                        if '-o' not in opts and not cp.has_postprocess():
-                            while dat := p.stdout.read(1):
-                                sys.stdout.buffer.write(dat)
-                                sys.stdout.flush()
-
-                        outs = p.communicate()
-                        temp_stderr.seek(0)
-                        stderr_output = temp_stderr.read()
-
-                    # Check exit code
-                    if p.returncode != 0:
-                        sys.stderr.write("Error: " + stderr_output.decode("utf-8", errors="replace"))
-                        sys.stderr.write("\n")
-                        sys.stderr.flush()
-                        sys.exit(1)
                     else:
-                        outs_s = outs[0].decode("utf-8", errors="replace")
-                        if cp.has_postprocess():
-                            outs_s = cp.postprocess(outs_s)
+                        if verbosity > 0:
+                            print(this_cmd)
+                        p = subprocess.Popen(this_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=temp_stderr)
 
-                        if out_file is not None:
-                            print(f"Writing result to: {out_file}")
-                            with open(out_file, "w") as f:
-                                f.write(outs_s)
-                        else:
-                            prompt_user = prompt.get("user")
-                            if outs_s.startswith(prompt_user):
-                                outs_s = outs_s[len(prompt_user):]
-                                # This doesn't work at least in some models because <|im_end|>
-                                # seems to be tokenized and stringified back to an empty string.
-                                # Instead I just modified the llama.cpp code to just output the
-                                # results.
+                    if '-o' not in opts and not cp.has_postprocess():
+                        while dat := p.stdout.read(1):
+                            sys.stdout.buffer.write(dat)
+                            sys.stdout.flush()
 
-                            print(outs_s)
+                    outs = p.communicate()
+                    temp_stderr.seek(0)
+                    stderr_output = temp_stderr.read()
+
+                # Check exit code
+                if p.returncode != 0:
+                    sys.stderr.write("Error: " + stderr_output.decode("utf-8", errors="replace"))
+                    sys.stderr.write("\n")
+                    sys.stderr.flush()
+                    sys.exit(1)
+                else:
+                    outs_s = outs[0].decode("utf-8", errors="replace")
+                    if cp.has_postprocess():
+                        outs_s = cp.postprocess(outs_s)
+
+                    if out_file is not None:
+                        print(f"Writing result to: {out_file}")
+                        with open(out_file, "w") as f:
+                            f.write(outs_s)
+                    else:
+                        prompt_user = prompt.get("user")
+                        if outs_s.startswith(prompt_user):
+                            outs_s = outs_s[len(prompt_user):]
+                            # This doesn't work at least in some models because <|im_end|>
+                            # seems to be tokenized and stringified back to an empty string.
+                            # Instead I just modified the llama.cpp code to just output the
+                            # results.
+
+                        print(outs_s)
 else:
     print(__name__)
 
