@@ -17,6 +17,7 @@ Options:
 -h: Show this help message
 -k: Keep the temporary prompt file
 -D: Dry run
+-T: A model-specific chat template is required (no fallback)
 
 -P args:           Pass through arguments to llama.cpp
 -C context:        Set the context for the prompt (not very useful)
@@ -30,8 +31,6 @@ Options:
 -n rounds:         Set the number of rounds to run (default: 1)
 -x ignore_prefix:  Set the prefix to ignore in the prompt file (default: #!)
 -X extra_prompt:   Set the extra prompt to add to the assistant output (default: "")
--T template:       Set the template to use (default: chatml, but we hardcode some models to use different templates)
--Z n:              Stop after processing n files for each model
 
 """
 
@@ -747,7 +746,7 @@ def apply_chat_template(
 
 
 if __name__ == "__main__":
-    opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:T:vZ:")
+    opt_list, args = getopt.getopt(sys.argv[1:], "DqhkP:C:c:d:t:f:o:p:m:n:x:X:Tv")
     verbosity = opt_list.count(('-v', ''))
     opts = dict(opt_list)
 
@@ -797,9 +796,7 @@ if __name__ == "__main__":
         # if it's a terminal print the prompt
         if sys.stdin.isatty():
             print("What is your question?")
-        user_prompt = sys.stdin.read()
-
-    overrideTemplateMixIn = None
+        user_prompt = input()
 
     context = opts.get("-C") or ""
     model_name = opts.get("-m") or DEFAULT_MODEL
@@ -807,7 +804,6 @@ if __name__ == "__main__":
         model_name = DEFAULT_CODE_INSTRUCT_MODEL
     if preset in (CodeGenerationPreset,):
         model_name = DEFAULT_CODE_GENERATION_MODEL
-        overrideTemplateMixIn = SweepNextEditV2FimMixin
     cmd_args = []
 
     gguf_info_cache = {}
@@ -856,7 +852,7 @@ if __name__ == "__main__":
                 # print(header.chat_template)
 
                 if not header.chat_template:
-                    if opts.get('-T') == 'REQUIRED':
+                    if '-T' in opts:
                         print(f"No appropriate template found for {model}, exiting with error")
                         sys.exit(1)
                     print(f"No appropriate template found for {model}, falling back to ChatML")
@@ -898,23 +894,19 @@ if __name__ == "__main__":
 
                 return apply_chat_template(header.chat_template, messages, extra=extra)
 
-        if overrideTemplateMixIn is None:
-            for model_substring, tm in NAME_MATCH_OVERRIDE:
-                if model_substring.lower() in model.lower():
-                    overrideTemplateMixIn = tm
-                    break
-            else:
-                if overrideTemplateMixIn is None:
-                    overrideTemplateMixIn = GgufTemplateMixin
+        for model_substring, tm in NAME_MATCH_OVERRIDE:
+            if model_substring.lower() in model.lower():
+                overrideTemplateMixIn = tm
+                break
+        else:
+            overrideTemplateMixIn = GgufTemplateMixin
+
+        assert overrideTemplateMixIn is not None
 
         class CurrentPromptTemplate(overrideTemplateMixIn, preset):
             pass
 
         for num_processed, prompt_file in enumerate(prompt_globs or [None,]):
-            if num_processed >= int(opts.get("-Z") or 999999):
-                print(f"Maximum files {num_processed} reached for this model, breaking")
-                break
-
             if prompt_file is None:
                 prompt = {"user":user_prompt}
             else:

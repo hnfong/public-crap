@@ -21,25 +21,25 @@ all: $(MLX_TARGETS) $(TARGETS) $(VTARGETS)
 	python3 eval.py
 
 %.mlx:
-	if [[ -d ~/.cache/huggingface/hub/models--`basename $@ .mlx` ]]; then ./ask.py -t 0 -T REQUIRED -c 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $@; fi
+	if [[ -d ~/.cache/huggingface/hub/models--`basename $@ .mlx` ]]; then ./ask.py -t 0 -T -c 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $@; fi
 
 __DONE__.%.gguf: ~/Downloads/%.gguf
-	./ask.py -t 0 -T REQUIRED -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
+	./ask.py -t 0 -T -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
 	if echo $(LONG_CTX_MODELS) | grep -q `basename $<`; then ./ask.py -t 0 -d 10000 -v -p empty -n 1 -f '*/*.longprompt' -o '{f}.{m}.{n}.out' -m $<; fi
 	if echo $(AGENTIC_MODELS) | grep -q `basename $<`; then ./agentic/test_model.sh "$<"; fi
 
 __DONE__.test_models/split_ggufs/%.gguf: ~/Downloads/test_models/split_ggufs/%.gguf
-	./ask.py -t 0 -T REQUIRED -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
+	./ask.py -t 0 -T -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
 
 __DONE__.split_ggufs/%.gguf: ~/Downloads/split_ggufs/%.gguf
-	./ask.py -t 0 -T REQUIRED -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
+	./ask.py -t 0 -T -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
 
 	if echo $(LONG_CTX_MODELS) | grep -q `basename $<`; then ./ask.py -t 0 -d 10000 -v -p empty -n 1 -f '*/*.longprompt' -o '{f}.{m}.{n}.out' -m $<; fi
 
 	if echo $(AGENTIC_MODELS) | grep -q `basename $<`; then ./agentic/test_model.sh "$<"; fi
 
 __DONE__.test_models/%.gguf: ~/Downloads/test_models/%.gguf
-	./ask.py -t 0 -T REQUIRED -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
+	./ask.py -t 0 -T -c 8192 -d 4096 -v -p empty -n 1 -f '*/*.prompt' -o '{f}.{m}.{n}.out' -m $<
 
 
 __VDONE__/%:
