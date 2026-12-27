@@ -68,7 +68,6 @@ def model_glob(abbr):
     return glob.glob(f"{MODELS_PATH}/*{abbr}*.gguf") or glob.glob(f"{MODELS_PATH}/test_models/split_ggufs/*{abbr}*.gguf") 
 
 DEFAULT_MODEL = "Qwen3.8-27B"
-DEFAULT_CODE_INSTRUCT_MODEL = "Qwen3.8-27B"
 DEFAULT_CODE_GENERATION_MODEL = "sweep-next-edit-v2" # FIM
 
 # Presets
@@ -88,7 +87,6 @@ class Preset:
     def set_system_message(self, message):
         assert message is not None
         self._system_message = message
-
 
     def templated_prompt(self):
         # Implemented by mixins if needed
@@ -871,8 +869,6 @@ if __name__ == "__main__":
 
     context = opts.get("-C") or ""
     model_name = opts.get("-m") or DEFAULT_MODEL
-    if preset in (AskUserPreset, CodeReviewPreset):
-        model_name = DEFAULT_CODE_INSTRUCT_MODEL
     if preset in (CodeGenerationPreset,):
         model_name = DEFAULT_CODE_GENERATION_MODEL
     cmd_args = []
@@ -884,6 +880,7 @@ if __name__ == "__main__":
     if len(ggg) > 1:
         sys.stderr.write(f"Error: more than one model matched: {ggg}")
         sys.exit(1)
+
     for model in ggg or [model_name]:
         if '-of-000' in model and '01-of-000' not in model:
             # Only use the first shard
@@ -971,10 +968,10 @@ if __name__ == "__main__":
                 this_cmd = generate_options(opts, cp.get_model_info(), prompt, model, temp_prompt_file.name)
                 if this_cmd is None:
                     if out_file is not None:
+                        # As of writing this is only when training context size is too small compared with the prompt size.
                         with open(out_file, "w") as f:
                             f.write(f"Skipping due to some irrecoverable error when constructing the command. Placing placeholder file to avoid re-generation.")
                     continue
-
 
                 if verbosity > 0:
                     print("Original prompt file: ", prompt_file)
