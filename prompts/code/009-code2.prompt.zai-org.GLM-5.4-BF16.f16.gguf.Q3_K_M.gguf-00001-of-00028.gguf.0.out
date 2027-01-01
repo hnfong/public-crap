@@ -1,0 +1,81 @@
+Explain: binary search over byte offsets, seek mid, align to next line start, read line, compare. Handle edge cases. Write code.</think>## Idea
+
+We can't index lines directly, but we can binary search over **byte offsets**:
+
+1. Let `lo = 0`, `hi = file size`.
+2. Seek to the middle byte, then **skip forward to the start of the next line** (read until after a `\n`), so we land on a line boundary.
+3. Read that line, compare it to the target.
+4. Adjust `lo`/`hi` and repeat.
+
+Since each probe reads at most one line (O(line length)) and we do O(log n) probes, total work is O(log n) line reads — the required complexity.
+
+A subtlety: when seeking to the middle we might land mid-line, so we must discard the partial line. But if the middle offset is exactly 0 (or a line start), we must not skip it. Also, if the seek lands inside the *last* line, skipping to "next line start" may hit EOF — that's fine, it just means the probe compares as "greater than everything".
+
+## Implementation
+
+```python
+import os
+
+def binary_search_file(file_path, target):
+    target = target if isinstance(target, bytes) else target.encode()
+
+    f = open(file_path, "rb")
+    size = os.fstat(f.fileno()).st_size
+
+    lo, hi = 0, size
+    result = size  # insertion point if not found
+
+    while lo < hi:
+        mid = (lo + hi) // 2
+
+        # align to start of next line
+        f.seek(mid)
+        if mid > 0:
+            f.readline()  # discard partial line
+
+        pos = f.tell()
+        line = f.readline()
+        if not line:          # ran past EOF
+            hi = mid
+            continue
+
+        key = line.rstrip(b"\n")
+
+        if key < target:
+            lo = pos + len(line)
+        else:
+            result = pos
+            hi = mid
+        # note: lo is now a valid line start, hi is just an upper bound
+
+    # verify / find exact match at insertion point
+    f.seek(result)
+    line = f.readline()
+    f.close()
+
+    if line and line.rstrip(b"\n") == target:
+        return result          # found: byte position of the line
+    return result              # not found: insertion point (bisect_left)
+```
+
+## Example
+
+For the file:
+
+```
+1 I go to school\n   -> offset 0
+2 by bus\n           -> offset 17
+foo bar\n            -> offset 26
+hello world\n        -> offset 34
+zoo zoo zoo\n        -> offset 46
+```
+
+`binary_search_file("myfile.txt", b"2 by")` returns **17**, the byte offset where the line `2 by bus` starts — which is also the correct `bisect_left` insertion point for the key `2 by`.
+
+## Correctness notes
+
+- **Alignment**: after seeking to `mid`, calling `readline()` consumes the partial line, guaranteeing the next `readline()` reads a complete line starting at a real line boundary.
+- **Progress**: when `key < target`, we set `lo` past the probed line; otherwise we record the position and shrink `hi`. The interval strictly shrinks each iteration, so we terminate in O(log n) probes.
+- **bisect_left semantics**: we always remember the leftmost position whose line is `>= target`; if that line equals the target we found it, otherwise it's the insertion point. [end of text]
+
+

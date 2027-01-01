@@ -1,0 +1,21 @@
+Write a concise single-player video-poker-like or vs AI? "Standard poker game, single player" — simplest: 5-card draw vs computer, or video poker. I'll do a simple heads-up 5-card draw poker vs AI with betting. Keep concise.</think><!DOCTYPE html><html><head><meta charset="utf-8"><title>Poker</title><style>body{font-family:sans-serif;background:#0a5c2a;color:#fff;text-align:center}button{font-size:18px;margin:4px;padding:8px 16px}#cards span{display:inline-block;width:60px;height:84px;background:#fff;color:#000;border-radius:6px;line-height:84px;font-size:22px;margin:3px;cursor:pointer}#cards span.sel{outline:4px solid gold}#msg{font-size:20px;margin:10px}</style></head><body><h1>Five Card Draw Poker</h1><div id="msg"></div><div id="cards"></div><div id="btns"></div><script>
+let deck,ph,cch,chips=100,ai=100,pot=0,stage=0;
+const M=m=>msg.textContent=m;
+function newDeck(){let d=[];for(let s of 0..Array.from({length:4},(_,i)=>i))for(let v=1;v<=13;v++)d.push({v,s});for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+function name(c){return "A23456789TJQK"[c.v-1]+["♠","♥","♦","♣"][c.s]}
+function show(hide){cards.innerHTML=ph.map((c,i)=>`<span class="${c.sel?'sel':''}" onclick="tog(${i})">${name(c)}</span>`).join("")+" vs "+cch.map(()=>`<span>🂠</span>`).join("")}
+function tog(i){if(stage!=1)return;ph[i].sel=!ph[i].sel;show()}
+function rank(h){let v=h.map(c=>c.v).sort((a,b)=>a-b),f=v.every((x,i)=>i==0||x==v[0])||v[0]==1&&v.slice(1).every(x=>x==v[1]),s=h.every(c=>c.s==h[0].s),cnt={},sc=0;v.forEach(x=>cnt[x]=(cnt[x]||0)+1);let c=Object.values(cnt).sort((a,b)=>b-a);if(s&&f)sc=9;else if(c[0]==4)sc=8;else if(c[0]==3&&c[1]==2)sc=7;else if(s)sc=6;else if(f)sc=5;else if(c[0]==3)sc=4;else if(c[0]==2&&c[1]==2)sc=3;else if(c[0]==2)sc=2;else sc=1;return[sc,v]}
+function cmp(a,b){let A=rank(a),B=rank(b);if(A[0]!=B[0])return A[0]-B[0];for(let i=4;i>=0;i--)if(A[1][i]!=B[1][i])return A[1][i]-B[1][i];return 0}
+function B(...b){btns.innerHTML=b.map(x=>`<button onclick="${x[1]}">${x[0]}</button>`).join("")}
+function deal(){if(chips<=0||ai<=0){M("Game over! You:"+chips+" AI:"+ai);B(["New Game","restart()"]);return}deck=newDeck();ph=deck.splice(0,5);cch=deck.splice(0,5);ph.forEach(c=>c.sel=0);pot=0;chips--;ai--;pot=2;stage=1;M("Select cards to discard, then Draw. Pot:"+pot);show();B(["Draw","draw()"])}
+function draw(){ph.forEach((c,i)=>{if(c.sel)ph[i]=deck.pop()});ph.forEach(c=>c.sel=0);stage=2;M("Bet phase. Pot:"+pot);show();B(["Check/Bet 10","bet(10)","Fold","fold(1)"])}
+function bet(a){if(chips<a){M("Not enough chips");return}chips-=a;pot+=a;let r=Math.random();if(r<0.3){ai-=a;pot+=a;M("AI calls. Pot:"+pot);showdown()}else if(r<0.5){ai-=a*2;pot+=a*2;M("AI raises to "+a*2+". Call?");B(["Call","callAI("+a+")","Fold","fold(1)"])}else{M("AI folds. You win pot "+pot);chips+=pot;show();B(["Next Hand","deal()"])}}
+function callAI(a){if(chips<a){fold(1);return}chips-=a;pot+=a;showdown()}
+function fold(a){M("You fold. AI wins pot "+pot);ai+=pot;show();B(["Next Hand","deal()"])}
+function showdown(){cards.innerHTML=ph.map(c=>`<span>${name(c)}</span>`).join("")+" vs "+cch.map(c=>`<span>${name(c)}</span>`).join("");let c=cmp(ph,cch);if(c>0){chips+=pot;M("You win "+pot+"! You:"+chips+" AI:"+ai)}else if(c<0){ai+=pot;M("AI wins "+pot+". You:"+chips+" AI:"+ai)}else{chips+=pot/2;ai+=pot/2;M("Tie, split pot.")}B(["Next Hand","deal()"])}
+function restart(){chips=100;ai=100;deal()}
+deal();
+</script></body></html> [end of text]
+
+

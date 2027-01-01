@@ -1,0 +1,40 @@
+This is an obfuscated Flappy Bird clone in curses. Explain: P concatenates tokens: cbreak, noecho, flushinp, clear, mvaddstr, usleep, mvaddstr, mvprintw. G, U, I, A, F, B, D, W, H are macros defined via -D compile flags presumably. It's a Flappy Bird game: bird falls with gravity, press key to flap, pipes drawn with '=' and '|', score counter, flash on game over.</think>## What it is
+
+This is an **obfuscated "Flappy Bird" clone** using the ncurses library. It's written as an entry in the style of an IOCCC (International Obfuscated C Code Contest) submission.
+
+## How the obfuscation works
+
+**The `P(a,b,c)` macro** uses token pasting (`##`) to hide function names by splitting them into pieces:
+
+- `P(cb, rea, k)()` → `cbreak()`
+- `P(n, oec, ho)()` → `noecho()`
+- `P(c, lea, r)()` → `clear()`
+- `P(flu, shi, np)()` → `flushinp()`
+- `P(mva, d, dstr)` → `mvaddstr`
+- `P(usl, eep)` → `usleep`
+- `P(m, vad, dstr)` → `mvaddstr`
+- `P(m, vpr, intw)` → `mvprintw`
+
+**Single-letter macros** (`G`, `U`, `I`, `A`, `F`, `B`, `D`, `W`, `H`) are constants that must be supplied at compile time with `-D` flags (e.g. `U` = microseconds for `usleep`, `I`/`A` = flap impulse and gravity, `H` = gap height, `D`/`W` = pipe spacing, `F`/`B` = bird sprite strings, `G` = a string).
+
+## What the program does
+
+1. **Setup:** `initscr()`, `cbreak()`, `noecho()`, `curs_set(0)` — initialize ncurses, disable line buffering/echo, hide the cursor.
+
+2. **Main loop:** Each frame:
+   - `clear()` the screen, `flushinp()` to drop stale input, `timeout(0)` for non-blocking input.
+   - **Physics:** `y` is a fixed-point value; `v` is velocity. `getch() > 0` means a keypress → velocity becomes `I` (flap upward); otherwise `v += A` (gravity pulls down). `y >>= 8` converts to screen row.
+   - **Draw the bird** with `mvaddstr(y>>8, x, ...)` — sprite `F` when rising, `B` when falling.
+   - **Draw the pipes:** a loop over every screen row inserts `'='` (pipe body), `'|'` (pipe edge), or `' '` (gap), using the bit-twiddling expression `~c|i-h-H & h-i` to decide whether row `i` is inside the gap at height `h`.
+   - **Collision check:** if the bird's position overlaps a pipe character (`mvinch(...) != ' '`) or goes off-screen, the loop ends.
+   - **Score:** `mvprintw(..., " %u/%u ", ...)` shows current score and best score `b` in the corner.
+   - `refresh()`, then `usleep(U)` to control frame rate.
+   - Every `D` frames, a new pipe gap height `h` is randomized (`rand()%(LINES-H-6)+2`).
+
+3. **Game over:** `flash()` blinks the screen.
+
+## Summary
+
+It's a terminal Flappy Bird: press any key to flap, gravity pulls you down, you must fly through randomly placed gaps in pipes, with a live score/best-score display, ending with a screen flash on collision. [end of text]
+
+

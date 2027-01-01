@@ -1,0 +1,74 @@
+It's a broken quicksort: no recursion on l and r. Review: missing recursion, `[p,]` odd comma, inefficiency two passes, etc. Write Rust version.</think>## Intended purpose
+
+This looks like an attempt at **quicksort** (partitioning around a pivot `p = a[0]`), but it's incomplete: it never recurses on the two partitions, so it only performs a **single partition step**. E.g. `s([3,1,2])` returns `[1,2,3]` by luck, but `s([5,1,4,2,3])` returns `[1,4,2,3,5]` — not sorted.
+
+## Review
+
+**Correctness bugs**
+1. **Missing recursion** — the core flaw. It should be `return s(l) + [p] + s(r)`.
+2. **Pivot choice**: always picking `a[0]` gives O(n²) worst case on sorted/reverse-sorted input — a classic quicksort pitfall. A random or median-of-three pivot is safer.
+
+**Style issues**
+- `[p,]` — the trailing comma is legal but pointless and confusing; `[p]` suffices.
+- Single-letter names (`s`, `l`, `r`, `p`, `a`) hurt readability; `quick_sort`, `left`, `right`, `pivot` would be better.
+- Multiple statements on one line (`if ...: return a`) violates PEP 8.
+
+**Efficiency**
+- The list comprehensions traverse `a[1:]` **twice** (and `a[1:]` itself is a copy). One pass with a loop, or `filter`/partition, would do.
+- Not in-place: allocates new lists at every level (O(n log n) extra memory). An in-place partition (Hoare/Lomuto) is standard.
+- Recursion depth can hit Python's recursion limit on large/skewed inputs; an iterative version or tail-recursion on the larger side avoids this.
+
+## Fixed version in Rust
+
+In-place, iterative, random-ish pivot (median-of-three), no allocations:
+
+```rust
+fn quick_sort(a: &mut [i32]) {
+    if a.len() <= 1 {
+        return;
+    }
+    let mut stack = vec![(0usize, a.len())];
+    while let Some((lo, hi)) = stack.pop() {
+        if hi - lo <= 1 {
+            continue;
+        }
+        // median-of-three pivot to avoid worst case on sorted input
+        let mid = lo + (hi - lo) / 2;
+        let x = a[lo];
+        let y = a[mid];
+        let z = a[hi - 1];
+        let pivot_idx = if (x <= y && y <= z) || (z <= y && y <= x) {
+            mid
+        } else if (y <= x && x <= z) || (z <= x && x <= y) {
+            lo
+        } else {
+            hi - 1
+        };
+        a.swap(pivot_idx, hi - 1);
+        let pivot = a[hi - 1];
+
+        // Lomuto partition
+        let mut i = lo;
+        for j in lo..hi - 1 {
+            if a[j] <= pivot {
+                a.swap(i, j);
+                i += 1;
+            }
+        }
+        a.swap(i, hi - 1);
+
+        stack.push((lo, i));     // left partition
+        stack.push((i + 1, hi)); // right partition
+    }
+}
+
+fn main() {
+    let mut v = vec![5, 1, 4, 2, 3, 3, 0];
+    quick_sort(&mut v);
+    println!("{:?}", v); // [0, 1, 2, 3, 3, 4, 5]
+}
+```
+
+Notes: this is O(n log n) expected time, O(log n) auxiliary space (explicit stack instead of recursion, avoiding stack overflow), sorts in place, and uses median-of-three to avoid the O(n²) sorted-input trap. (In real code you'd just call `v.sort_unstable()`, which is highly optimized.) [end of text]
+
+

@@ -1,0 +1,60 @@
+Write a compact solitaire variant. Keep code short, minimal indentation.</think><!DOCTYPE html><html><head><meta charset="utf-8"><title>Alchemy Solitaire</title><style>
+body{font-family:sans-serif;background:#0d1b2a;color:#eee;text-align:center}
+.card{display:inline-block;width:60px;height:84px;border-radius:6px;margin:3px;vertical-align:top;cursor:pointer;font-size:14px;line-height:20px;background:#fff;color:#000;box-shadow:0 1px 3px #000}
+.red{color:#c00}
+.pile{display:inline-block;width:66px;height:90px;border:1px dashed #4a6;margin:4px;vertical-align:top}
+.stack{display:inline-block;width:66px;min-height:90px;border:1px solid #456;margin:4px;vertical-align:top}
+#msg{font-size:20px;margin:10px}
+button{padding:8px 16px;font-size:16px}
+</style></head><body>
+<h1>⚗️ Alchemy Solitaire</h1>
+<p>Twist: pair cards that sum to 13 to transmute them into gold! Click two cards in the cascade. Aces=1, J=11, Q=12, K=13 (Kings transmute alone). Clear the whole cascade to win.</p>
+<div id="msg"></div><div id="board"></div>
+<button onclick="init()">New Game</button>
+<script>
+let deck,sel,found;
+const R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+function init(){
+ deck=[];for(let s=0;s<4;s++)for(let r=0;r<13;r++)deck.push({r,s});
+ for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
+ sel=-1;found=0;render();
+}
+function val(c){return c.r+1}
+function render(){
+ const b=document.getElementById('board');b.innerHTML='';
+ deck.forEach((c,i)=>{
+  const d=document.createElement('div');
+  d.className='card'+((c.s%2)?' red':'');
+  d.style.position='relative';d.style.top=(i*4)+'px';
+  d.textContent=R[c.r]+' '+['♠','♥','♦','♣'][c.s];
+  if(i===sel)d.style.outline='3px solid gold';
+  d.onclick=()=>click(i);
+  b.appendChild(d);
+ });
+ document.getElementById('msg').textContent='Gold: '+found+' | Cards left: '+deck.length;
+}
+function click(i){
+ const c=deck[i];
+ if(sel===i){sel=-1;render();return}
+ if(val(c)===13){deck.splice(i,1);found++;sel=-1;render();check();return}
+ if(sel<0){sel=i;render();return}
+ if(val(deck[sel])+val(c)===13){
+  deck.splice(Math.max(sel,i),1);deck.splice(Math.min(sel,i),1);
+  found++;sel=-1;render();check();
+ }else{sel=i;render()}
+}
+function check(){
+ if(deck.length===0)document.getElementById('msg').textContent='🏆 You transmuted everything into gold! You win!';
+ else if(!movesLeft())document.getElementById('msg').textContent='No moves left. Click New Game.';
+}
+function movesLeft(){
+ for(let i=0;i<deck.length;i++){
+  if(val(deck[i])===13)return true;
+  for(let j=i+1;j<deck.length;j++)if(val(deck[i])+val(deck[j])===13)return true;
+ }
+ return false;
+}
+init();
+</script></body></html> [end of text]
+
+
